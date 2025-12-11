@@ -4,8 +4,8 @@ import {
   ArgumentsHost,
   HttpException,
   Logger,
-} from '@nestjs/common';
-import { Request, Response } from 'express';
+} from "@nestjs/common";
+import { Request, Response } from "express";
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -22,10 +22,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const message =
       exception instanceof HttpException
         ? exception.getResponse()
-        : 'Internal server error';
+        : "Internal server error";
 
     this.logger.error(
-      `${req.method} ${req.url} ${status} - ${JSON.stringify(message)}`,
+      `${req.method} ${req.url} ${status} - ${JSON.stringify(message)}`
     );
 
     res.status(status).json({

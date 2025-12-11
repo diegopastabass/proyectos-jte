@@ -1,17 +1,18 @@
 interface StateProps {
   children: React.ReactNode;
+  style?: React.CSSProperties;
 }
 
 function State(props: StateProps) {
-  const { children } = props;
+  const { children, style } = props;
   return (
     <div
-      className="card h-100 w-100 w-lg-50"
+      className="card h-100 w-100"
       style={{
         width: "100%",
-        maxWidth: "350px",
         marginBottom: "5px",
-        minHeight: "50px",
+        padding: "10px",
+        ...style,
       }}
     >
       <div className="card-body">{children}</div>
@@ -20,36 +21,54 @@ function State(props: StateProps) {
 }
 
 interface CardBodyProps {
-  automatico: string;
+  automatico: string; // "1" o "0"
   bomba: string;
   falla: string;
 }
+
+const indicadorBase: React.CSSProperties = {
+  display: "inline-block",
+  marginLeft: "10px",
+  padding: "5px 10px",
+  color: "white",
+  borderRadius: "12px", // más redondeado
+  fontSize: "0.8rem", // texto más pequeño
+  minWidth: "110px", // mismo ancho para todos
+  textAlign: "center",
+};
 
 const getEstadoStyle = (
   valor: string,
   tipo: "automatico" | "bomba" | "falla"
 ): React.CSSProperties => {
+  const activo = valor === "1";
+
+  if (tipo === "falla") {
+    return {
+      ...indicadorBase,
+      backgroundColor: activo ? "orange" : "gray",
+    };
+  }
+
+  return {
+    ...indicadorBase,
+    backgroundColor: activo ? "green" : "gray",
+  };
+};
+
+const getLabel = (
+  valor: string,
+  tipo: "automatico" | "bomba" | "falla"
+): string => {
+  const activo = valor === "1";
+
   switch (tipo) {
+    case "automatico":
+      return activo ? "Automático" : "Manual";
+    case "bomba":
+      return activo ? "Encendida" : "Apagada";
     case "falla":
-      return {
-        display: "inline-block",
-        marginLeft: "10px",
-        padding: "5px 10px",
-        borderRadius: "5px",
-        color: "white",
-        backgroundColor: valor === "1" ? "orange" : "gray", // 1 = hay falla, 0 = todo OK
-      };
-    default: {
-      const isActivo = valor === "1";
-      return {
-        display: "inline-block",
-        marginLeft: "10px",
-        padding: "5px 10px",
-        borderRadius: "5px",
-        color: "white",
-        backgroundColor: isActivo ? "green" : "gray",
-      };
-    }
+      return activo ? "Con falla" : "Sin falla";
   }
 };
 
@@ -59,19 +78,26 @@ export function StateBody(props: CardBodyProps) {
   return (
     <>
       <h6 className="card-title">Estado Tablero</h6>
+
       <div className="d-flex justify-content-between align-items-center mb-2">
-        <span>Automático: </span>
-        <a style={getEstadoStyle(automatico, "automatico")}></a>
+        <span>Modo:</span>
+        <span style={getEstadoStyle(automatico, "automatico")}>
+          {getLabel(automatico, "automatico")}
+        </span>
       </div>
 
       <div className="d-flex justify-content-between align-items-center mb-2">
-        <span>Bomba: </span>
-        <a style={getEstadoStyle(bomba, "bomba")}></a>
+        <span>Bomba:</span>
+        <span style={getEstadoStyle(bomba, "bomba")}>
+          {getLabel(bomba, "bomba")}
+        </span>
       </div>
 
       <div className="d-flex justify-content-between align-items-center mb-2">
-        <span>Falla:</span>
-        <a style={getEstadoStyle(falla, "falla")}></a>
+        <span>Estado:</span>
+        <span style={getEstadoStyle(falla, "falla")}>
+          {getLabel(falla, "falla")}
+        </span>
       </div>
     </>
   );

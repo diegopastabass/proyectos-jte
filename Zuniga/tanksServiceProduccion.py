@@ -7,15 +7,15 @@ import os
 
 # --- Configuración ---
 DB_CONFIG = {
-    "host": "localhost",
-    "user": "root",
-    "password": "root",
-    "database": "telemetria",
+    "host": "",
+    "user": "",
+    "password": "",
+    "database": "",
 }
 
 API_URL = "https://api.ultramsg.com/instance79783/messages/chat"
-TOKEN = "***REMOVED***"
-TO = "120363399346901978@g.us"   # ID de grupo
+TOKEN = ""
+TO = ""   # ID de grupo
 INTERVALO_MINUTOS = 5
 
 # --- Logging ---
@@ -33,7 +33,7 @@ def obtener_niveles():
     """Obtiene los dos últimos registros del estanque desde MySQL."""
     query = """
         SELECT mt_value, mt_time_2 
-        FROM ssr_zuniga
+        FROM apr_marchigue
         WHERE mt_name = 'SSR_ZUNIGA--slave.estanque'
         ORDER BY mt_time_2 DESC
         LIMIT 2;

@@ -15,21 +15,14 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.UsersController = void 0;
 const common_1 = require("@nestjs/common");
 const users_service_1 = require("./users.service");
-const auth_service_1 = require("../auth/auth.service");
 const create_user_dto_1 = require("./dto/create-user.dto");
-const login_user_dto_1 = require("./dto/login-user.dto");
 let UsersController = class UsersController {
     usersService;
-    authService;
-    constructor(usersService, authService) {
+    constructor(usersService) {
         this.usersService = usersService;
-        this.authService = authService;
     }
     create(createUserDto) {
         return this.usersService.create(createUserDto);
-    }
-    login(loginUserDto) {
-        return this.authService.login(loginUserDto);
     }
 };
 exports.UsersController = UsersController;
@@ -40,17 +33,8 @@ __decorate([
     __metadata("design:paramtypes", [create_user_dto_1.CreateUserDto]),
     __metadata("design:returntype", void 0)
 ], UsersController.prototype, "create", null);
-__decorate([
-    (0, common_1.Post)('login'),
-    (0, common_1.HttpCode)(common_1.HttpStatus.OK),
-    __param(0, (0, common_1.Body)()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [login_user_dto_1.LoginUserDto]),
-    __metadata("design:returntype", void 0)
-], UsersController.prototype, "login", null);
 exports.UsersController = UsersController = __decorate([
     (0, common_1.Controller)('users'),
-    __metadata("design:paramtypes", [users_service_1.UsersService,
-        auth_service_1.AuthService])
+    __metadata("design:paramtypes", [users_service_1.UsersService])
 ], UsersController);
 //# sourceMappingURL=users.controller.js.map

@@ -78,7 +78,7 @@ function Navbar(props: NavbarProps) {
         {/* 1. Logo Principal (Marca) */}
         <a
           className="navbar-brand d-flex align-items-center gap-2 mb-0 me-lg-4"
-          href="/zunigamovil/"
+          href="/nerquihue/"
         >
           <img src={lgoJte} alt="logo" width={50} height={34} />
           <img src={lgon} alt="logoNerquihue" width={100} />

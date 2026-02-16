@@ -1,5 +1,5 @@
 import { useState } from "react";
-import logo from "../assets/montes.jpeg";
+import logo from "../assets/logoMontes.png";
 
 interface NavbarProps {
   text?: string;
@@ -60,7 +60,7 @@ function Navbar({ text, children }: NavbarProps) {
             className="navbar-brand d-flex align-items-center gap-2 mb-0 me-lg-4"
             href="/montes/"
           >
-            <img src={logo} alt="logo" width={50} />
+            <img src={logo} alt="logo" width={100} />
             <span className="h5 mb-0 text-secondary">Viña Montes</span>
           </a>
 

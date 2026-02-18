@@ -61,7 +61,7 @@ function Navbar({ text, children }: NavbarProps) {
             href="/carracedo/"
           >
             <img src={logoJte} alt="logo" width={40} />
-            <span className="h5 mb-0 text-secondary">Dashboard Carracedo</span>
+            <span className="h5 mb-0 text-secondary">Loteo San Javier</span>
           </a>
 
           <div className="d-flex align-items-center gap-2">

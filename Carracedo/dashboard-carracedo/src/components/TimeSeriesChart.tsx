@@ -10,6 +10,7 @@ import {
   Tooltip,
   Legend,
   type ChartData,
+  type ChartOptions,
 } from "chart.js";
 import { Bar, Line } from "react-chartjs-2";
 import type { TimeSeriesChartProps } from "../components/types";
@@ -22,10 +23,9 @@ ChartJS.register(
   PointElement,
   Title,
   Tooltip,
-  Legend
+  Legend,
 );
 
-// Formateo de fecha y hora
 const formatDate = (isoString: string, includeTime: boolean): string => {
   const date = new Date(isoString);
   const day = date.getUTCDate();
@@ -36,24 +36,24 @@ const formatDate = (isoString: string, includeTime: boolean): string => {
   const pad = (num: number): string => String(num).padStart(2, "0");
   const datePart = `${pad(day)}-${pad(month)}`;
 
-  if (includeTime) {
-    return `${datePart} ${pad(hours)}:${pad(minutes)}`;
-  }
-
-  return datePart;
+  return includeTime ? `${datePart} ${pad(hours)}:${pad(minutes)}` : datePart;
 };
 
 interface ExtendedTimeSeriesChartProps extends TimeSeriesChartProps {
   chartType?: "bar" | "line";
+  nivelMax?: number; // Aseguramos que esté en la interfaz
 }
 
 const TimeSeriesChart: React.FC<ExtendedTimeSeriesChartProps> = ({
   title,
   metrics,
   barColor,
+  nivelMax,
+  divisor = 1,
   chartType = "bar",
 }) => {
-  const options = {
+  // Las opciones deben contener la escala
+  const options: ChartOptions<"bar" | "line"> = {
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
@@ -62,11 +62,11 @@ const TimeSeriesChart: React.FC<ExtendedTimeSeriesChartProps> = ({
         display: true,
         text: title,
         color: "gray",
-        align: "start" as const,
+        align: "start",
         font: { size: 14 },
       },
       tooltip: {
-        mode: "index" as const,
+        mode: "index",
         intersect: false,
       },
     },
@@ -83,7 +83,8 @@ const TimeSeriesChart: React.FC<ExtendedTimeSeriesChartProps> = ({
       y: {
         grid: { color: "#aaaaaa" },
         ticks: { color: "black" },
-        beginAtZero: false,
+        beginAtZero: true,
+        max: nivelMax, // Se aplica aquí para ambos tipos de gráfico
       },
     },
     layout: {
@@ -91,43 +92,40 @@ const TimeSeriesChart: React.FC<ExtendedTimeSeriesChartProps> = ({
     },
   };
 
-  // Datos para gráfico de barras
-  const createBarData = (): ChartData<"bar", number[], string> => ({
-    labels: metrics.map((m) => formatDate(m.time, false)),
+  const labels = metrics.map((m) => formatDate(m.time, chartType === "line"));
+  const dataPoints = metrics.map((m) => m.value / divisor);
+
+  const data: ChartData<"bar" | "line"> = {
+    labels,
     datasets: [
       {
         label: title,
-        data: metrics.map((m) => (title === "Nivel Pozo" ? m.value / 10 : m.value)),
+        data: dataPoints,
         backgroundColor: barColor,
+        borderColor: barColor,
+        borderWidth: chartType === "line" ? 2 : 0,
+        pointRadius: 0,
+        tension: 0.3,
+        fill: false,
         barPercentage: 0.8,
         categoryPercentage: 1.0,
       },
     ],
-  });
-
-  // Datos para gráfico de líneas
-  const createLineData = (): ChartData<"line", number[], string> => ({
-    labels: metrics.map((m) => formatDate(m.time, true)),
-    datasets: [
-      {
-        label: title,
-        data: metrics.map((m) => (title === "Nivel Pozo" ? m.value / 10 : m.value)),
-        borderColor: barColor,
-        borderWidth: 2,
-        pointRadius: 0,
-        tension: 0.3,
-        fill: false,
-      },
-    ],
-  });
+  };
 
   return (
     <div className="card p-2">
-      <div className="card-body p-0 " style={{ height: "250px" }}>
+      <div className="card-body p-0" style={{ height: "250px" }}>
         {chartType === "bar" ? (
-          <Bar options={options} data={createBarData()} />
+          <Bar
+            options={options as ChartOptions<"bar">}
+            data={data as ChartData<"bar">}
+          />
         ) : (
-          <Line options={options} data={createLineData()} />
+          <Line
+            options={options as ChartOptions<"line">}
+            data={data as ChartData<"line">}
+          />
         )}
       </div>
     </div>

@@ -1,5 +1,3 @@
-// Home.tsx
-
 import { useEffect, useState } from "react";
 import Navbar from "../components/Navbar";
 import MetricCard from "../components/MetricCard";
@@ -110,7 +108,7 @@ function Home() {
             <div className="col-lg-4 col-md-12 col-sm-12">
               <MetricCard
                 title="Totalizador"
-                value={snapshotData.totalizador.value.toFixed(2)}
+                value={(snapshotData.totalizador.value / 10).toFixed(2)}
                 unit="m³"
                 barColor="danger"
               />
@@ -133,6 +131,7 @@ function Home() {
               <TimeSeriesChart
                 title="Totalizador por día"
                 metrics={totalizadorData}
+                divisor={10}
                 barColor="rgba(13, 110, 230, 0.5)"
                 chartType="bar"
               />
@@ -145,6 +144,7 @@ function Home() {
               <TimeSeriesChart
                 title="Caudal"
                 metrics={caudalData}
+                divisor={100}
                 barColor="rgba(13, 110, 230, 1)"
                 chartType="line"
               />
@@ -157,6 +157,8 @@ function Home() {
               <TimeSeriesChart
                 title="Nivel Pozo"
                 metrics={nivelData}
+                divisor={10}
+                nivelMax={80}
                 barColor="rgba(13, 110, 230, 1)"
                 chartType="line"
               />

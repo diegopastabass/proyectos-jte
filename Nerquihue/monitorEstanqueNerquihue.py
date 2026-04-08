@@ -1,7 +1,6 @@
 import time
 import logging
 import requests
-import mysql.connector
 from datetime import datetime
 import os
 from dotenv import load_dotenv
@@ -10,13 +9,6 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # --- Configuración desde .env ---
-DB_CONFIG = {
-    "host": os.getenv("DB_HOST"),
-    "user": os.getenv("DB_USER"),
-    "password": os.getenv("DB_PASS"),
-    "database": os.getenv("DB_NAME"),
-}
-
 API_URL = os.getenv("API_URL")
 TOKEN = os.getenv("TOKEN")
 TO = os.getenv("TO")
@@ -44,29 +36,39 @@ logging.basicConfig(
 
 # --- Funciones ---
 def obtener_niveles(nombre_sensor):
-    """Obtiene los dos últimos registros de un sensor."""
-    query = f"""
-        SELECT mt_value, mt_time_2 
-        FROM ssr_nerquihue
-        WHERE mt_name = %s
-        ORDER BY mt_time_2 DESC
-        LIMIT 2;
-    """
-    conn = mysql.connector.connect(**DB_CONFIG)
-    cursor = conn.cursor()
-    cursor.execute(query, (nombre_sensor,))
-    rows = cursor.fetchall()
-    cursor.close()
-    conn.close()
-
-    if len(rows) < 2:
-        logging.warning(f"No hay suficientes datos para {nombre_sensor}.")
+    """Obtiene los dos últimos registros desde la API."""
+    url = "https://app.jteanalytics.cl/nerquihue/nivel?limit=2"
+    try:
+        response = requests.get(url, timeout=10)
+        response.raise_for_status()
+        data = response.json()
+        
+        if len(data) < 2:
+            logging.warning(f"No hay suficientes datos desde la API para {nombre_sensor}.")
+            return None, None, None, None
+            
+        # Ordenar por time ascendente para tener el anterior y luego el actual
+        data_sorted = sorted(data, key=lambda x: x["time"])
+        
+        registro_anterior = data_sorted[0]
+        registro_actual = data_sorted[1]
+        
+        def parse_time(t_str):
+            if t_str.endswith("Z"):
+                t_str = t_str[:-1] + "+00:00"
+            return datetime.fromisoformat(t_str).replace(tzinfo=None)
+            
+        time_anterior = parse_time(registro_anterior["time"])
+        time_actual = parse_time(registro_actual["time"])
+        
+        nivel_anterior = float(registro_anterior["value"])
+        nivel_actual = float(registro_actual["value"])
+        
+        return nivel_actual, nivel_anterior, time_actual, time_anterior
+        
+    except Exception as e:
+        logging.error(f"Error obteniendo niveles desde la API: {e}")
         return None, None, None, None
-
-    nivel_actual, time_actual = rows[0]
-    nivel_anterior, time_anterior = rows[1]
-
-    return float(nivel_actual), float(nivel_anterior), time_actual, time_anterior
 
 
 def calcular_tiempo_vaciado(nivel_actual, nivel_anterior, time_actual, time_anterior):

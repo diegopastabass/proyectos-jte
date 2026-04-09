@@ -6,7 +6,7 @@ import { DateRangeDto } from './models/dto/date-range.dto';
 import { MetricSnapshot, Metric } from './models/types';
 
 interface DailyQueryResult {
-  day: string;
+  day: Date;
   daily_value: number;
 }
 
@@ -24,13 +24,13 @@ export class SsrQuillayService {
 
     const startDate = new Date(`${dto.start}T00:00:00Z`);
     const nextDay = new Date(dto.end);
-    nextDay.setDate(nextDay.getDate() + 1);
+    nextDay.setUTCDate(nextDay.getUTCDate() + 1);
     const endDate = new Date(`${nextDay.toISOString().slice(0, 10)}T00:00:00Z`);
 
     return { start: startDate, end: endDate };
   }
 
-  // getSnapshot sin cambios...
+  // Snapshot
   async getSnapshot(): Promise<{
     snapshot: MetricSnapshot;
     tiempo_vaciado_hormigon: number;
@@ -116,123 +116,307 @@ export class SsrQuillayService {
     };
   }
 
-  // Totalizador diario corregido
+  // Daily Metrics
+  private async calculateAndCacheDaily(
+    metricName: string,
+    start: string,
+    end: string,
+  ): Promise<Metric[]> {
+    const cached = await this.repo.query(
+      `SELECT mt_day, mt_value FROM ssr_quillay_daily_metrics WHERE mt_name = $1 AND mt_day BETWEEN $2 AND $3`,
+      [metricName, start, end],
+    );
+
+    const metricsMap = new Map<string, number>();
+    cached.forEach((row: any) => {
+      const dateStr =
+        typeof row.mt_day === 'string'
+          ? row.mt_day
+          : row.mt_day.toString().split('T')[0];
+      metricsMap.set(dateStr, Number(row.mt_value));
+    });
+
+    const missingDates: string[] = [];
+    let currentDate = new Date(`${start}T00:00:00Z`);
+    const endDate = new Date(`${end}T00:00:00Z`);
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    while (currentDate <= endDate) {
+      const dateStr = currentDate.toISOString().split('T')[0];
+      if (!metricsMap.has(dateStr) || dateStr === todayStr) {
+        missingDates.push(dateStr);
+      }
+      currentDate.setUTCDate(currentDate.getUTCDate() + 1);
+    }
+
+    if (missingDates.length > 0) {
+      const calculated = await this.repo.query(
+        `
+        WITH bounds AS (
+          SELECT mt_time_2::DATE AS day, MIN(mt_time_2) AS first_ts, MAX(mt_time_2) AS last_ts
+          FROM ssr_quillay
+          WHERE mt_name = $1 AND mt_time_2::DATE = ANY($2::DATE[])
+          GROUP BY mt_time_2::DATE
+        )
+        SELECT b.day,
+          (MAX(CAST(s_last.mt_value AS NUMERIC(30,6))) - MIN(CAST(s_first.mt_value AS NUMERIC(30,6)))) AS daily_value
+        FROM bounds b
+        LEFT JOIN ssr_quillay s_first
+          ON s_first.mt_name = $1 AND s_first.mt_time_2 = b.first_ts
+        LEFT JOIN ssr_quillay s_last
+          ON s_last.mt_name = $1 AND s_last.mt_time_2 = b.last_ts
+        GROUP BY b.day
+        `,
+        [metricName, missingDates],
+      );
+
+      for (const row of calculated) {
+        const dateStr =
+          typeof row.day === 'string'
+            ? row.day
+            : row.day.toISOString().split('T')[0];
+        const val = Number(row.daily_value || 0);
+
+        await this.repo.query(
+          `INSERT INTO ssr_quillay_daily_metrics (mt_name, mt_day, mt_value) 
+           VALUES ($1, $2, $3) 
+           ON CONFLICT (mt_name, mt_day) DO UPDATE SET mt_value = EXCLUDED.mt_value`,
+          [metricName, dateStr, val],
+        );
+
+        metricsMap.set(dateStr, val);
+      }
+    }
+
+    const results: Metric[] = [];
+    currentDate = new Date(`${start}T00:00:00Z`);
+
+    while (currentDate <= endDate) {
+      const dateStr = currentDate.toISOString().split('T')[0];
+      if (metricsMap.has(dateStr)) {
+        results.push({ time: dateStr, value: metricsMap.get(dateStr)! });
+      }
+      currentDate.setUTCDate(currentDate.getUTCDate() + 1);
+    }
+
+    return results;
+  }
+
+  // Totalizador
   async getTotalizador(dto: DateRangeDto): Promise<Metric[]> {
-    const range = dto;
-    if (!range) throw new Error('Se requiere rango de fechas válido.');
-
-    const start = range.start + ' 00:00:00';
-    const end = range.end + ' 23:59:59';
-
-    const results: DailyQueryResult[] = await this.repo.query(
-      `
-        WITH bounds AS (
-          SELECT DATE(mt_time_2) AS day, MIN(mt_time_2) AS first_ts, MAX(mt_time_2) AS last_ts
-          FROM ssr_quillay
-          WHERE mt_name = 'SSR_QUILLAY--slave.totalizador'
-          AND mt_time_2 BETWEEN ? AND ?
-          GROUP BY DATE(mt_time_2)
-        )
-        SELECT b.day,
-          (MAX(CAST(s_last.mt_value AS DECIMAL(30,6))) - MIN(CAST(s_first.mt_value AS DECIMAL(30,6)))) AS daily_value
-        FROM bounds b
-        LEFT JOIN ssr_quillay s_first
-          ON s_first.mt_name = 'SSR_QUILLAY--slave.totalizador' AND s_first.mt_time_2 = b.first_ts
-        LEFT JOIN ssr_quillay s_last
-          ON s_last.mt_name = 'SSR_QUILLAY--slave.totalizador' AND s_last.mt_time_2 = b.last_ts
-        GROUP BY b.day
-        ORDER BY b.day ASC
-      `,
-      [start, end],
+    if (!dto || !dto.start || !dto.end)
+      throw new Error('Se requiere rango de fechas válido.');
+    return this.calculateAndCacheDaily(
+      'SSR_QUILLAY--slave.totalizador',
+      dto.start,
+      dto.end,
     );
-
-    return results.map((row) => ({
-      time: row.day,
-      value: Number(row.daily_value),
-    }));
   }
 
-  // Horómetro diario corregido
+  // Horometro
   async getHorometro(dto: DateRangeDto): Promise<Metric[]> {
-    const range = dto;
-    if (!range) throw new Error('Se requiere rango de fechas válido.');
-
-    const start = range.start + ' 00:00:00';
-    const end = range.end + ' 23:59:59';
-
-    const results: DailyQueryResult[] = await this.repo.query(
-      `
-        WITH bounds AS (
-          SELECT DATE(mt_time_2) AS day, MIN(mt_time_2) AS first_ts, MAX(mt_time_2) AS last_ts
-          FROM ssr_quillay
-          WHERE mt_name = 'SSR_QUILLAY--slave.horometro'
-          AND mt_time_2 BETWEEN ? AND ?
-          GROUP BY DATE(mt_time_2)
-        )
-        SELECT b.day,
-          (MAX(CAST(s_last.mt_value AS DECIMAL(30,6))) - MIN(CAST(s_first.mt_value AS DECIMAL(30,6)))) AS daily_value
-        FROM bounds b
-        LEFT JOIN ssr_quillay s_first
-          ON s_first.mt_name = 'SSR_QUILLAY--slave.horometro' AND s_first.mt_time_2 = b.first_ts
-        LEFT JOIN ssr_quillay s_last
-          ON s_last.mt_name = 'SSR_QUILLAY--slave.horometro' AND s_last.mt_time_2 = b.last_ts
-        GROUP BY b.day
-        ORDER BY b.day ASC
-      `,
-      [start, end],
+    if (!dto || !dto.start || !dto.end)
+      throw new Error('Se requiere rango de fechas válido.');
+    return this.calculateAndCacheDaily(
+      'SSR_QUILLAY--slave.horometro',
+      dto.start,
+      dto.end,
     );
-
-    return results.map((row) => ({
-      time: row.day,
-      value: Number(row.daily_value),
-    }));
   }
 
-  // Métodos restantes sin cambios (getNivel, getNivel2, getCaudal)...
+  // Kwh
+  async getKwh(dto: DateRangeDto): Promise<Metric[]> {
+    if (!dto || !dto.start || !dto.end)
+      throw new Error('Se requiere rango de fechas válido.');
+    return this.calculateAndCacheDaily(
+      'SSR_QUILLAY--slave.kwh',
+      dto.start,
+      dto.end,
+    );
+  }
+
+  // Nivel
   async getNivel(dto: DateRangeDto): Promise<Metric[]> {
     const range = this.normalizeDateRange(dto);
-    if (!range) {
+
+    if (range) {
+      const { start, end } = range;
       const results = await this.repo.find({
-        where: { mt_name: 'SSR_QUILLAY--slave.estanque_hormigon' },
-        order: { mt_time_2: 'DESC' },
-        take: 100,
+        where: {
+          mt_name: 'SSR_RANGUIL--slave.estanque_hormigon',
+          mt_time_2: Raw((alias) => `${alias} >= :start AND ${alias} < :end`, {
+            start,
+            end,
+          }),
+        },
+        order: { mt_time_2: 'ASC' },
       });
 
-      return results.reverse().map((row) => ({
+      return results.map((row) => ({
         time: row.mt_time_2.toISOString(),
         value: Number(row.mt_value),
       }));
     }
 
-    const { start, end } = range;
+    const takeLimit =
+      dto.limit && !isNaN(Number(dto.limit)) ? Number(dto.limit) : 100;
 
     const results = await this.repo.find({
-      where: {
-        mt_name: 'SSR_QUILLAY--slave.estanque_hormigon',
-        mt_time_2: Raw((alias) => `${alias} >= :start AND ${alias} < :end`, {
-          start,
-          end,
-        }),
-      },
-      order: { mt_time_2: 'ASC' },
+      where: { mt_name: 'SSR_RANGUIL--slave.estanque_hormigon' },
+      order: { mt_time_2: 'DESC' },
+      take: takeLimit,
     });
 
-    return results.map((row) => ({
+    return results.reverse().map((row) => ({
       time: row.mt_time_2.toISOString(),
       value: Number(row.mt_value),
     }));
   }
 
+  // Nivel 2
   async getNivel2(dto: DateRangeDto): Promise<Metric[]> {
     const range = this.normalizeDateRange(dto);
-    if (!range) {
+
+    if (range) {
+      const { start, end } = range;
       const results = await this.repo.find({
-        where: { mt_name: 'SSR_QUILLAY--slave.estanque_metalico' },
-        order: { mt_time_2: 'DESC' },
-        take: 100,
+        where: {
+          mt_name: 'SSR_QUILLAY--slave.estanque_metalico',
+          mt_time_2: Raw((alias) => `${alias} >= :start AND ${alias} < :end`, {
+            start,
+            end,
+          }),
+        },
+        order: { mt_time_2: 'ASC' },
       });
 
-      return results.reverse().map((row) => ({
+      return results.map((row) => ({
+        time: row.mt_time_2.toISOString(),
+        value: Number(row.mt_value),
+      }));
+    }
+
+    const takeLimit =
+      dto.limit && !isNaN(Number(dto.limit)) ? Number(dto.limit) : 100;
+
+    const results = await this.repo.find({
+      where: { mt_name: 'SSR_QUILLAY--slave.estanque_metalico' },
+      order: { mt_time_2: 'DESC' },
+      take: takeLimit,
+    });
+
+    return results.reverse().map((row) => ({
+      time: row.mt_time_2.toISOString(),
+      value: Number(row.mt_value),
+    }));
+  }
+
+  // Corriente
+  async getCorriente(dto: DateRangeDto): Promise<{ i1: Metric[] }> {
+    const range = this.normalizeDateRange(dto);
+
+    const fetchVariable = async (variable: string) => {
+      const mtName = `SSR_QUILLAY--slave.${variable}`;
+      if (!range) {
+        const start = new Date(Date.now() - 6 * 60 * 60 * 1000);
+        const results = await this.repo.find({
+          where: {
+            mt_name: mtName,
+            mt_time_2: Raw((alias) => `${alias} >= :start`, { start }),
+          },
+          order: { mt_time_2: 'ASC' },
+        });
+
+        return results.map((row) => ({
+          time: row.mt_time_2.toISOString(),
+          value: Number(row.mt_value),
+        }));
+      }
+
+      const { start, end } = range;
+
+      const results = await this.repo.find({
+        where: {
+          mt_name: mtName,
+          mt_time_2: Raw((alias) => `${alias} >= :start AND ${alias} < :end`, {
+            start,
+            end,
+          }),
+        },
+        order: { mt_time_2: 'ASC' },
+      });
+
+      return results.map((row) => ({
+        time: row.mt_time_2.toISOString(),
+        value: Number(row.mt_value),
+      }));
+    };
+
+    const [i1] = await Promise.all([fetchVariable('i1')]);
+
+    return { i1 };
+  }
+
+  // Voltaje
+  async getVoltaje(dto: DateRangeDto): Promise<{ v1: Metric[] }> {
+    const range = this.normalizeDateRange(dto);
+
+    const fetchVariable = async (variable: string) => {
+      const mtName = `SSR_QUILLAY--slave.${variable}`;
+      if (!range) {
+        const start = new Date(Date.now() - 6 * 60 * 60 * 1000);
+        const results = await this.repo.find({
+          where: {
+            mt_name: mtName,
+            mt_time_2: Raw((alias) => `${alias} >= :start`, { start }),
+          },
+          order: { mt_time_2: 'ASC' },
+        });
+
+        return results.map((row) => ({
+          time: row.mt_time_2.toISOString(),
+          value: Number(row.mt_value),
+        }));
+      }
+
+      const { start, end } = range;
+
+      const results = await this.repo.find({
+        where: {
+          mt_name: mtName,
+          mt_time_2: Raw((alias) => `${alias} >= :start AND ${alias} < :end`, {
+            start,
+            end,
+          }),
+        },
+        order: { mt_time_2: 'ASC' },
+      });
+
+      return results.map((row) => ({
+        time: row.mt_time_2.toISOString(),
+        value: Number(row.mt_value),
+      }));
+    };
+
+    const [v1] = await Promise.all([fetchVariable('v1')]);
+
+    return { v1 };
+  }
+
+  // Presion
+  async getPresion(dto: DateRangeDto): Promise<Metric[]> {
+    const range = this.normalizeDateRange(dto);
+    if (!range) {
+      const start = new Date(Date.now() - 6 * 60 * 60 * 1000);
+      const results = await this.repo.find({
+        where: {
+          mt_name: 'SSR_QUILLAY--slave.presion',
+          mt_time_2: Raw((alias) => `${alias} >= :start`, { start }),
+        },
+        order: { mt_time_2: 'ASC' },
+      });
+
+      return results.map((row) => ({
         time: row.mt_time_2.toISOString(),
         value: Number(row.mt_value),
       }));
@@ -242,7 +426,7 @@ export class SsrQuillayService {
 
     const results = await this.repo.find({
       where: {
-        mt_name: 'SSR_QUILLAY--slave.estanque_metalico',
+        mt_name: 'SSR_QUILLAY--slave.presion',
         mt_time_2: Raw((alias) => `${alias} >= :start AND ${alias} < :end`, {
           start,
           end,
@@ -257,6 +441,7 @@ export class SsrQuillayService {
     }));
   }
 
+  // Caudal
   async getCaudal(dto: DateRangeDto): Promise<Metric[]> {
     const range = this.normalizeDateRange(dto);
 

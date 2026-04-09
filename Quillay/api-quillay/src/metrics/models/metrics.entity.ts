@@ -1,4 +1,4 @@
-import { Entity, PrimaryGeneratedColumn, Column } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, PrimaryColumn  } from 'typeorm';
 
 @Entity('ssr_quillay')
 export class Telemetria {
@@ -8,9 +8,15 @@ export class Telemetria {
   @Column()
   mt_name: string;
 
-  @Column('decimal', { precision: 30, scale: 6 })
-  mt_value: number;
+  @Column()
+  mt_value: string; 
 
-  @Column('datetime')
+  @PrimaryColumn('timestamp')
   mt_time_2: Date;
+
+  @Column({ select: false, nullable: true })
+  mt_time: Date;
+
+  @Column({ select: false, nullable: true })
+  mt_quality: string;
 }

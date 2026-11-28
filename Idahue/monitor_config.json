@@ -20,5 +20,8 @@
       "nivel_alerta": 1.5,
       "nivel_rebalse": 5
     }
-  ]
+  ],
+  "parametros": {
+    "DESTINO_DESCONEXION": "cliente"
+  }
 }

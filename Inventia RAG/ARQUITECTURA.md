@@ -61,7 +61,7 @@ flowchart LR
 |---|---|---|
 | `mt-proto` | lib, sin I/O | Cabecera, CRC (`init = id`), ACK, Modbus RTU, mensajes `'z'`/`'y'`/`'C'`, timestamp empaquetado, conversión `int2/long4/float4/bool/signed/dreg_order`. Probado con tramas reales y con *fuzzing* (`cargo-fuzz`) |
 | `mt-config` | lib | Modelo `Device { serial, name, slave, table, logger_table, blocks[], aliases }`. Importador de `sample.xml` + `mt_aliases` a `devices.toml` |
-| `mtgate` | bin | Servidor: UDP, estado por equipo, WAL, ACK, sinks, métricas y API de administración |
+| `mtgate` | bin | Servidor: UDP, estado por equipo, WAL, ACK, sinks, métricas, API de administración y panel web embebido (`mtgate/web/`, ver [ADMIN.md](ADMIN.md)) |
 | `mt-tools` | bin | `decode` (hex o pcap a filas), `replay` (reenvía capturas), `tee` (relay UDP para el modo sombra), `diff` (compara contra lo que insertó MTDP), `sim` (equipo falso que emite eventos `'z'`) |
 
 Crates externos previstos: `tokio`, `sqlx` (postgres + sqlite), `serde` + `toml` + `quick-xml` (importador), `tracing`, `metrics` + `metrics-exporter-prometheus`, `axum`, `pcap-file` (herramientas).
@@ -96,7 +96,9 @@ Para que las APIs no noten el cambio:
 
 ## 6. Configuración
 
-`devices.toml`, generado una vez con `mt-tools import sample.xml mt_aliases` y versionado en git. Las credenciales van por variables de entorno.
+La configuración activa vive en `mtgate.db` (SQLite local), con versiones. Se edita y publica desde el panel de administración ([ADMIN.md](ADMIN.md)), y cada publicación reescribe `devices.toml` como respaldo para git. Las credenciales van por variables de entorno y nunca pasan por el panel.
+
+El formato de `devices.toml` (que también es el de cada versión guardada):
 
 ```toml
 [server]
@@ -108,25 +110,41 @@ timestamp  = "data"          # data | system | data_utc | data_local
 url_env = "MTGATE_DATABASE_URL"
 
 [[device]]
-name   = "SSR_RANGUIL"
-serial = "151.22.40.66"      # o 1109923479
-slave  = { id = 1, name = "slave" }
-table  = "SSR_RANGUIL"       # read y logger
-blocks = [
-  { space = "registers", address = 832, format = "float4", dreg_order = "lo_hi" },
-  { space = "analog_inputs", address = 17, size = 3, format = "bool" },
-]
-aliases = { "REGF832" = "caudal", "AIB17:1" = "bomba" }
+name         = "SSR_RANGUIL"
+serial       = "151.22.40.66"   # o 1109923479
+read_table   = "SSR_RANGUIL"    # por defecto mt_read
+logger_table = "SSR_RANGUIL"    # por defecto mt_logger
+msg_log      = "all"
+dreg_order   = "hi_lo"
+
+[[device.block]]                # un <modbus> de MTDP; slave = "slave" y slave_id = 1 por defecto
+space   = "analog_inputs"
+address = 17
+size    = 3                     # en bool, cantidad de bits: AIB17:0..2
+format  = "bool"
+
+[[device.block]]
+space      = "registers"
+address    = 832
+format     = "float4"
+dreg_order = "lo_hi"
+
+[device.aliases]                # clave "<esclavo>.<tag>"
+"slave.REGF832" = "caudal"
+"slave.AIB17:1" = "bomba"
 ```
 
-La configuración se recarga con `SIGHUP` o desde la API, sin reiniciar. Dar de alta un equipo es agregar un bloque y abrir un PR.
+`mtcfg import` lo genera desde `sample.xml` + `mt_aliases`, y `mtcfg check` lo compara con `mt_items.log`.
+
+Publicar una versión la aplica sin reiniciar: la configuración se cambia de forma atómica. Los equipos nuevos se dan de alta desde la pantalla "Detectados" del panel, con los bloques prellenados a partir de sus propios eventos.
 
 ## 7. Observabilidad y administración
 
-- `/metrics` en formato Prometheus: tramas por equipo, errores de CRC, duplicados, equipos desconocidos, profundidad del WAL y latencia hacia la base.
-- `/health`: lo usan systemd y Docker.
-- `/devices`: serie, nombre, última trama, IP:puerto y contadores. Es la fuente natural del monitor de desconexión por WhatsApp (ver `CATALOGO_FEATURES.md`).
-- `/frames?serial=…`: últimas tramas crudas decodificadas, para diagnosticar sin Wireshark.
+El panel web con autenticación está diseñado en [ADMIN.md](ADMIN.md): estado, equipos, alias, alta de equipos, versiones de configuración, control del servicio, métricas, usuarios y auditoría. Además:
+
+- `/metrics` en formato Prometheus (solo desde localhost).
+- `/health`, que usan systemd y Docker.
+- `/api/devices` es también la fuente natural del monitor de desconexión por WhatsApp (ver `CATALOGO_FEATURES.md`).
 
 ## 8. Despliegue
 
@@ -151,13 +169,15 @@ La configuración se recarga con `SIGHUP` o desde la API, sin reiniciar. Dar de 
 | Etapa | Entregable | Depende de |
 |---|---|---|
 | 0 | Capturas de tráfico real (1 a 2 semanas) y respuestas a §9 de PROTOCOLO.md | Acceso al Windows actual |
-| 1 | `mt-proto`: cabecera, ACK, Modbus y evento `'z'`, con pruebas sobre las tramas del simulador | — (se puede empezar ya) |
-| 2 | `mt-config` + importador de `sample.xml`/`mt_aliases` | — |
-| 3 | `mtgate`: UDP, WAL, ACK y sink PostgreSQL; `mt-tools decode/replay/diff` | 1, 2 |
-| 4 | Logger `'y'`, `'C'` y lo que muestren las capturas; tabla de desconocidos | 0 |
-| 5 | `mt-tools tee`, modo sombra y comparación diaria | 3 |
-| 6 | Métricas, API de administración, Docker y systemd; corte | 5 |
-| 7 (opcional) | Escritura hacia equipos (`mt_write` → función 6/0x10 a la última IP:puerto conocida, esperando ACK y respuesta); sink MQTT | Decidir si hace falta |
+| 1 | ✅ `mt-proto`: cabecera, ACK, Modbus y evento `'z'`, verificado contra el simulador | — |
+| 2 | ✅ `mt-config` + importador de `sample.xml`/`mt_aliases` (375/375 tags) | — |
+| 3 | ✅ Núcleo de `mtgate`: UDP, WAL, confirmación, escritura PostgreSQL, `mtgate.db` con versiones de configuración, pausa y recarga; equipos detectados; simulador. Falta `mt-tools decode/replay/diff`, que depende de las capturas | 1, 2 |
+| 4 | Plano de control: API, usuarios, sesiones, roles, auditoría, métricas y SSE ([ADMIN.md](ADMIN.md) §2–7) | 3 |
+| 5 | Panel web React por pantallas ([ADMIN.md](ADMIN.md) §5, §8) | 4 |
+| 6 | Logger `'y'`, `'C'` y lo que muestren las capturas | 0 |
+| 7 | `mt-tools tee`, modo sombra y comparación diaria | 3 |
+| 8 | Docker, systemd, ruta en nginx; corte | 5, 7 |
+| 9 (opcional) | Escritura hacia equipos (`mt_write` → función 6/0x10 a la última IP:puerto conocida, esperando ACK y respuesta); sink MQTT; alertas | Decidir si hace falta |
 
 ## 11. Riesgos
 

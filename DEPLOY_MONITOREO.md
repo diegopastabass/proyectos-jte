@@ -14,6 +14,7 @@ Contexto y análisis completo en [HOMOGENEIZACION_MONITOREO.md](HOMOGENEIZACION_
 - **Credenciales**: acepta `API_TOKEN` o `TOKEN`, `API_TO` o `TO`, y `API_TO_ADMIN` o `TO_ADMIN`. Con eso se elimina el problema de nombres distintos entre el código y el `.env`.
 - **Archivos que genera junto al script**: `logs_monitor.txt` (rotativo, 5 × 5 MB) y `estado_monitor.json` (estado de alertas y desconexiones, para no repetir avisos al reiniciar). Ambos están en `.gitignore`.
 - **Nombres visibles en modo `sensor`** (v1.1.0): `conexion.nombres` en `monitor_config.json` mapea cada sensor a un nombre para los avisos (si falta, se usa `Sensor: <nombre>`). Es opcional, así que los sitios con la v1.0.0 no necesitan actualizarse.
+- **Destino de la desconexión** (v1.2.0): `DESTINO_DESCONEXION` en `parametros` de `monitor_config.json` (o en `.env`) acepta `admin` (por defecto, grupo admin) o `cliente` (`API_TO`). Aplica a la alerta de desconexión y a la de conexión restablecida; las alertas de API y de reinicio siguen yendo al admin. Sitios que lo usan: **Idahue** (2026-11-28). Los demás sitios siguen en `admin` sin cambios.
 - **Prueba sin enviar mensajes**: `python <script>.py --una-vez --sin-enviar` ejecuta un ciclo, imprime los mensajes que enviaría y no guarda estado.
 
 ### Pasos comunes para cada sitio (marcados como "pasos comunes" más abajo)

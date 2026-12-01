@@ -26,7 +26,6 @@ const toCompressedDataUrl = (source: CanvasImageSource, w: number, h: number): s
 const PhotoCaptureModal: React.FC<PhotoCaptureModalProps> = ({ show, onClose, onCapture }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const [photoData, setPhotoData] = useState<string | null>(null);
   const [videoReady, setVideoReady] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -47,7 +46,7 @@ const PhotoCaptureModal: React.FC<PhotoCaptureModalProps> = ({ show, onClose, on
 
     (async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setCameraError('Este navegador no permite usar la cámara (requiere HTTPS). Use "Elegir foto".');
+        setCameraError('Este navegador no permite usar la cámara (requiere HTTPS). Abra la app desde un navegador compatible.');
         return;
       }
       try {
@@ -62,8 +61,8 @@ const PhotoCaptureModal: React.FC<PhotoCaptureModalProps> = ({ show, onClose, on
       } catch (err: any) {
         setCameraError(
           err?.name === 'NotAllowedError'
-            ? 'Permiso de cámara denegado. Habilítelo en el navegador o use "Elegir foto".'
-            : 'No se pudo acceder a la cámara. Use "Elegir foto".',
+            ? 'Permiso de cámara denegado. Habilítelo en la configuración del navegador para poder tomar la foto.'
+            : 'No se pudo acceder a la cámara. Cierre otras apps que la estén usando e intente de nuevo.',
         );
       }
     })();
@@ -79,25 +78,6 @@ const PhotoCaptureModal: React.FC<PhotoCaptureModalProps> = ({ show, onClose, on
     if (!video) return;
     const url = toCompressedDataUrl(video, video.videoWidth, video.videoHeight);
     if (url) setPhotoData(url);
-  };
-
-  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    const img = new Image();
-    const objectUrl = URL.createObjectURL(file);
-    img.onload = () => {
-      const url = toCompressedDataUrl(img, img.naturalWidth, img.naturalHeight);
-      URL.revokeObjectURL(objectUrl);
-      if (url) setPhotoData(url);
-      else setCameraError('La imagen está vacía o dañada. Elija otra.');
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      setCameraError('No se pudo leer la imagen. Elija otra.');
-    };
-    img.src = objectUrl;
   };
 
   const handleConfirm = () => {
@@ -134,17 +114,11 @@ const PhotoCaptureModal: React.FC<PhotoCaptureModalProps> = ({ show, onClose, on
               </>
             )}
           </div>
-          <input ref={fileRef} type="file" accept="image/*" capture="environment" className="d-none" onChange={handleFile} />
           <div className="modal-footer border-secondary justify-content-center">
             {!photoData ? (
-              <>
-                <button className="btn btn-outline-secondary" onClick={() => fileRef.current?.click()}>
-                  <i className="bi bi-image me-1"></i> Elegir foto
-                </button>
-                <button className="btn btn-primary rounded-circle" style={{ width: '60px', height: '60px' }} onClick={capturePhoto} disabled={!videoReady || !!cameraError}>
-                  <i className="bi bi-camera fs-3"></i>
-                </button>
-              </>
+              <button className="btn btn-primary rounded-circle" style={{ width: '60px', height: '60px' }} onClick={capturePhoto} disabled={!videoReady || !!cameraError}>
+                <i className="bi bi-camera fs-3"></i>
+              </button>
             ) : (
               <>
                 <button className="btn btn-outline-secondary" onClick={() => setPhotoData(null)}>Volver a tomar</button>

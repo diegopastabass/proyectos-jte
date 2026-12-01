@@ -1,6 +1,6 @@
 # Catálogo de features para dashboards de monitoreo
 
-Versión: 2026-11-18b (revisión completa del repo; actualización visual de Viveros) · Referencias: Viña Montes (`Montes/`), Undurraga (`Undurraga/`), SSR Las Balsas (`Balsas/`), Cumpeo (`Cumpeo/`) y Conciliación Bancaria (`ConciliacionBancaria/`).
+Versión: 2026-11-28 (F3 v1.2.0: `DESTINO_DESCONEXION` para enviar la desconexión a `API_TO`; Idahue; anterior 2026-11-18b, revisión completa del repo y actualización visual de Viveros) · Referencias: Viña Montes (`Montes/`), Undurraga (`Undurraga/`), SSR Las Balsas (`Balsas/`), Cumpeo (`Cumpeo/`) y Conciliación Bancaria (`ConciliacionBancaria/`).
 
 Este documento describe features ya implementadas y probadas que se pueden llevar a otros clientes, y las convenciones que mantienen el repo coherente. Está escrito para que una persona o un LLM pueda:
 
@@ -336,7 +336,7 @@ Los demás SSR (Aromos, Auquinco, Boldos, Bucalemu, California, Carmen, Cocalán
 
 Un servicio Python **único e idéntico para todos los sitios**: `MonitorEstanques/monitorEstanques.py`, v1.1.0. Se copia a cada sitio con el nombre de archivo que ya usa su servicio, y lo propio de cada sitio vive en `monitor_config.json` y `.env`. Consulta la API pública del sitio (nunca la BD) y envía avisos por WhatsApp con UltraMsg:
 
-- **Desconexión** al grupo admin cuando un equipo o sensor pasa `UMBRAL_DESCONEXION_MINUTOS` (30) sin datos: un aviso, otro al recuperarse y un recordatorio cada `RECORDATORIO_DESCONEXION_HORAS` (24). Si se desconectan varios en el mismo ciclo, van agrupados en un solo mensaje.
+- **Desconexión** al grupo admin cuando un equipo o sensor pasa `UMBRAL_DESCONEXION_MINUTOS` (30) sin datos: un aviso, otro al recuperarse y un recordatorio cada `RECORDATORIO_DESCONEXION_HORAS` (24). Si se desconectan varios en el mismo ciclo, van agrupados en un solo mensaje. Con `DESTINO_DESCONEXION: "cliente"` (v1.2.0; en `parametros` de `monitor_config.json` o en `.env`), esos avisos —desconexión y conexión restablecida— van a `API_TO` en vez de `API_TO_ADMIN`, al mismo destinatario que los avisos de nivel. Las alertas de API y de reinicio siempre van al admin. Por defecto es `admin`.
 - **Falla de la API** al grupo admin, tras `UMBRAL_FALLOS_API` (5) ciclos fallidos seguidos, y aviso de recuperación.
 - **Opcional, estanques**, al grupo del cliente:
   - nivel crítico, con tendencia y tiempo estimado de vaciado por regresión lineal sobre una ventana de 30 min;
@@ -704,7 +704,7 @@ Estado al 2026-11-18. "Puerto" es el de `ecosystem.config.js` o, si no tiene, el
 | González | `api-gonzalez` (3012) | `ssr_gonzalez` | `gonzalez-dashboard` | sprites | 2 estanques | Sin `ecosystem.config.js` |
 | Guindo, Llaveria | — | MySQL `apr_guindo_alto`, `apr_llaveria` | — | — | scripts propios con MySQL | Fuera del monitor unificado hasta tener API |
 | Hornillas | `api-hornillas` (3031) | `ssr_hornillas` | `front-hornillas` | sprites | 2 estanques | Varios pozos, caudales y presiones con rutas numeradas |
-| Idahue | `api-idahue` (3024) | `ssr_idahue` | `DashboardIdahueReact` | sprites | 2 estanques | Rutas por planta (`nivel_planta1`…) |
+| Idahue | `api-idahue` (3024) | `ssr_idahue` | `DashboardIdahueReact` | sprites | 2 estanques (desconexión a `cliente`) | Rutas por planta (`nivel_planta1`…); `DESTINO_DESCONEXION: "cliente"` desde 2026-11-28; sin `ValidationPipe` en `main.ts`; rangos de nivel y horómetro en UTC (`T00:00:00Z`); el snapshot no devuelve `nivel_alerta` |
 | Manzano | `api-manzano` (3033) | `ssr_manzano` | `front-manzano` | sprites | 1 estanque | — |
 | Marchigüe | (usa la de Trinidad) | MySQL `apr_marchigue` | — | — | 1 estanque | El monitor lee `https://app.jteanalytics.cl/trinidad/nivel` |
 | Miraflores | `api-miraflores-pg` (3011) | `pozo_miraflores` | `mirafloresReact` | — | — | `api-miraflores` es la versión MySQL anterior, mismo puerto |

@@ -27,7 +27,7 @@ from logging.handlers import RotatingFileHandler
 import requests
 from dotenv import load_dotenv
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ENV_PATH = os.path.join(BASE_DIR, ".env")
@@ -52,6 +52,7 @@ PARAMETROS_DEFECTO = {
     "ALERTAR_NIVEL_ESTABLE": False,       # alertar nivel crítico aunque no esté bajando
     "REINICIO_SERVICIO_WINDOWS": "",      # nombre de servicio a reiniciar al detectar desconexión (vacío = no)
     "REINICIO_COOLDOWN_MINUTOS": 60,
+    "DESTINO_DESCONEXION": "admin",       # "admin" o "cliente" (TO): a quién van las alertas de desconexión y su recuperación
 }
 
 MAX_TIEMPO_VACIADO_SEG = 7 * 86400
@@ -123,6 +124,12 @@ def cargar_configuracion():
         except (TypeError, ValueError):
             logger.warning(f"Valor inválido para {nombre}: {valor!r}; se usa {defecto!r}")
             params[nombre] = defecto
+
+    destino = str(params["DESTINO_DESCONEXION"]).strip().lower()
+    if destino not in ("admin", "cliente"):
+        logger.warning(f"DESTINO_DESCONEXION inválido ({destino!r}); se usa 'admin'.")
+        destino = "admin"
+    params["DESTINO_DESCONEXION"] = destino
 
     estanques = []
     for e in archivo.get("estanques", []):
@@ -504,6 +511,10 @@ def evaluar_desconexion(clave, nombre, ultimo_dato, cfg, estado, eventos):
 def enviar_eventos_desconexion(eventos, cfg, estado, notif):
     sitio = cfg["sitio"]
     ahora = ahora_utc()
+    # Desconexión y recuperación van al destino configurado (por defecto, el grupo admin).
+    # Las alertas de API y de reinicio siempre van al admin.
+    notificar_desconexion = (notif.cliente if cfg["params"]["DESTINO_DESCONEXION"] == "cliente"
+                             else notif.admin)
 
     def bloque(nombre, ultimo_dato):
         if ultimo_dato is None:
@@ -519,7 +530,7 @@ def enviar_eventos_desconexion(eventos, cfg, estado, notif):
             continue
         cuerpo = "\n\n".join(bloque(nombre, ultimo) for _, nombre, ultimo in items)
         mensaje = f"{titulo}\nSitio: {sitio}\nEl equipo no ha reportado datos recientes.\n\n{cuerpo}"
-        if notif.admin(mensaje):
+        if notificar_desconexion(mensaje):
             for clave, _, _ in items:
                 if clave in estado["desconexion"]:
                     estado["desconexion"][clave]["alertado_en"] = a_iso(ahora)
@@ -527,7 +538,7 @@ def enviar_eventos_desconexion(eventos, cfg, estado, notif):
     if eventos["recuperados"]:
         cuerpo = "\n\n".join(f"{nombre}\nTiempo desconectado: {formatear_duracion(seg)}."
                              for nombre, seg in eventos["recuperados"])
-        notif.admin(f"✅ CONEXIÓN RESTABLECIDA ✅\nSitio: {sitio}\n\n{cuerpo}")
+        notificar_desconexion(f"✅ CONEXIÓN RESTABLECIDA ✅\nSitio: {sitio}\n\n{cuerpo}")
 
     if eventos["nuevos"]:
         reiniciar_servicio_windows(cfg, estado, notif)

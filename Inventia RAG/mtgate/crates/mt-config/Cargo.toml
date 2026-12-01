@@ -1,0 +1,13 @@
+[package]
+name = "mt-config"
+version = "0.1.0"
+description = "Configuración de equipos MT: modelo devices.toml, importador de MTDP y resolución de tags"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+mt-proto = { path = "../mt-proto" }
+quick-xml = "0.42"
+serde = { version = "1", features = ["derive"] }
+toml = "1"

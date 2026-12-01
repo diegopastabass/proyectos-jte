@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/mt-proto"]
+members = ["crates/mt-proto", "crates/mt-config", "crates/mtgate"]
 resolver = "3"
 
 [workspace.package]

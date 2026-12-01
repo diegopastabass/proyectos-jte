@@ -7,9 +7,79 @@ Receptor propio para los equipos MT de Inventia, pensado para reemplazar a MT Da
 | Crate | Estado |
 |---|---|
 | `mt-proto` | Cabecera, CRC, confirmaciones, Modbus RTU, evento `'z'`, timestamp empaquetado y formatos de valor. Sin dependencias y sin `unsafe` |
-| `mt-config`, `mtgate`, `mt-tools` | Pendientes (etapas 2 a 6) |
+| `mt-config` | Modelo `devices.toml`, importador de `sample.xml` + `mt_aliases`, expansión de tags y conversión de eventos a valores. CLI `mtcfg` |
+| `mtgate` | Núcleo del servicio:<br>- receptor UDP con descarte de duplicados<br>- WAL en `mtgate.db` y confirmación después de guardar<br>- escritura en PostgreSQL con reintentos y aislamiento de tramas que fallan<br>- versiones de configuración aplicadas en caliente<br>- pausa de recepción y de escritura<br>- equipos detectados<br>- CLI y simulador de equipos |
+| `mt-tools` (`decode/replay/diff/tee`) y panel web | Pendientes (ver `../ARQUITECTURA.md` §10 y `../ADMIN.md`) |
 
 `mt-proto` está verificado contra `virtual_mt_3.exe`, el simulador oficial, bajo Wine. El evento `'z'` sale del pseudocódigo y queda por confirmar con capturas reales.
+
+`mt-config` genera, a partir de la configuración de producción, los mismos 375 tags que MTDP registró en `mt_items.log`.
+
+## Servicio
+
+```bash
+cargo build --release -p mtgate
+```
+
+```bash
+./target/release/mtgate --data /var/lib/mtgate config import-mtdp ../INVENTIA/MTopc2/sample.xml ../INVENTIA/MTopc2/mt_aliases
+```
+
+```bash
+MTGATE_DATABASE_URL=postgres://usuario:clave@host/telemetria ./target/release/mtgate --data /var/lib/mtgate run
+```
+
+Otros comandos (todos aceptan `--data DIR`):
+
+| Comando | Uso |
+|---|---|
+| `config publish devices.toml --comment "..."` | Publica una versión nueva. El servicio en marcha la aplica en menos de 5 s |
+| `config versions` / `config activate <id>` / `config export` | Historial, volver atrás, versión activa |
+| `wal stats` | Tramas pendientes, fallidas y no soportadas |
+| `wal requeue-failed` / `wal requeue-unsupported` | Devuelve tramas a la cola (después de corregir una tabla o de agregar un decodificador) |
+| `discovered` | Equipos que envían datos sin estar configurados, con los bloques de su último evento |
+
+En el directorio de datos quedan `mtgate.db` (configuración versionada, WAL y equipos detectados) y `devices.toml`, un respaldo legible de la versión activa.
+
+- **Sin `MTGATE_DATABASE_URL`**, el servicio recibe, confirma y acumula en el WAL, pero no escribe en la base.
+- **Inserciones:** se hacen con literales, igual que MTDP. Así funcionan con tablas cuyos tipos de columna varían.
+- **Errores de datos:** una trama que falla, por ejemplo por un trigger, no bloquea a las demás. Se reintenta con espera creciente y, tras 10 intentos, queda como fallida.
+
+### Simulador de equipos
+
+```bash
+cargo run -p mtgate --example sim -- 127.0.0.1:7110 /var/lib/mtgate/devices.toml --interval 5
+```
+
+Envía eventos `'z'` con valores al azar para todos los bloques de cada equipo y muestra si llegó la confirmación. Con la configuración de producción, 35 equipos generan los 375 tags.
+
+### Pruebas con PostgreSQL
+
+Las pruebas de `mtgate` usan un PostgreSQL desechable si se indica la URL:
+
+```bash
+MTGATE_TEST_DATABASE_URL=postgres://postgres@127.0.0.1:55432/postgres cargo test --workspace
+```
+
+Esas pruebas borran y vuelven a crear las tablas `ssr_ranguil`, `ssr_decimal` y `parc_57_zagal`. Sin la variable, la prueba con PostgreSQL se omite.
+
+## Configuración
+
+```bash
+cargo run -p mt-config --bin mtcfg -- import ../INVENTIA/MTopc2/sample.xml ../INVENTIA/MTopc2/mt_aliases devices.toml
+```
+
+```bash
+cargo run -p mt-config --bin mtcfg -- check devices.toml ../INVENTIA/MTopc2/mt_items.log
+```
+
+```bash
+cargo run -p mt-config --bin mtcfg -- items devices.toml SSR_RANGUIL
+```
+
+- `import` descarta las credenciales ODBC; la base se configura con la variable `MTGATE_DATABASE_URL`.
+- `check` compara los tags generados con los que MTDP registró.
+- Una vez revisado, `devices.toml` se versiona en git.
 
 ## Uso
 

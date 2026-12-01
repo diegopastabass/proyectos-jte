@@ -9,6 +9,21 @@ interface LoginModalProps {
   onLoginSuccess: (role: string, accessToken: string) => void;
 }
 
+/** Misma regla que CreateUserDto del backend: así el 400 se evita antes de enviar. */
+function validarRegistro(username: string, email: string, password: string): string[] {
+  const problemas: string[] = [];
+  if (!username.trim()) problemas.push("Ingresa un nombre de usuario.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) problemas.push("El correo no tiene un formato válido.");
+  if (password.length < 8) problemas.push("La contraseña debe tener al menos 8 caracteres.");
+  const faltan = [
+    !/[A-Za-z]/.test(password) && "letras",
+    !/\d/.test(password) && "números",
+    !/[\W_]/.test(password) && "símbolos",
+  ].filter(Boolean);
+  if (faltan.length) problemas.push(`La contraseña debe incluir ${faltan.join(", ")}.`);
+  return problemas;
+}
+
 /**
  * Ingreso y registro. Una cuenta nueva queda con rol 1000 (sin acceso) hasta que un
  * administrador cambia el rol en la base de datos; mientras tanto el login responde 403.
@@ -46,16 +61,23 @@ export default function LoginModal({ show, onClose, onLoginSuccess }: LoginModal
   const registrar = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const problemas = validarRegistro(username, email, password);
+    if (problemas.length) {
+      setError(problemas.join(" "));
+      return;
+    }
     setCargando(true);
     try {
       const res = await fetch(`${API_BASE}/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, email, password }),
+        body: JSON.stringify({ username: username.trim(), email: email.trim(), password }),
       });
       if (!res.ok) {
-        const m = (await res.json().catch(() => null))?.message;
-        throw new Error(Array.isArray(m) ? m.join(", ") : (m ?? `Error ${res.status} al registrar`));
+        // El filtro del backend responde { error: <mensaje | { message } > }.
+        const body = await res.json().catch(() => null);
+        const m = body?.error?.message ?? body?.error ?? body?.message;
+        throw new Error(Array.isArray(m) ? m.join(", ") : typeof m === "string" ? m : `Error ${res.status} al registrar`);
       }
       setPassword("");
       setRegistro(false);
@@ -75,7 +97,7 @@ export default function LoginModal({ show, onClose, onLoginSuccess }: LoginModal
 
   return (
     <Modal show={show} onHide={onClose} centered size="sm">
-      <Form onSubmit={registro ? registrar : ingresar}>
+      <Form onSubmit={registro ? registrar : ingresar} noValidate={registro}>
         <Modal.Header closeButton>
           <Modal.Title as="h5">{registro ? "Crear cuenta" : "Ingresar"}</Modal.Title>
         </Modal.Header>

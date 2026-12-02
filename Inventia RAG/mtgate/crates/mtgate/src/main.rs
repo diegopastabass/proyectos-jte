@@ -3,7 +3,8 @@
 //! mtgate config publish <devices.toml> [--comment TEXTO]
 //! mtgate config import-mtdp <sample.xml> <mt_aliases> [--comment TEXTO]
 //! mtgate config export | versions | activate <id>
-//! mtgate wal stats | requeue-failed | requeue-unsupported
+//! mtgate config tables                             SQL para crear las tablas en una base de prueba
+//! mtgate wal stats | requeue-failed | requeue-unsupported | recent <serie> [n]
 //! mtgate discovered
 //! ```
 //!
@@ -61,6 +62,12 @@ async fn main() -> Result<()> {
             }
             Ok(())
         }
+        ["config", "tables"] => {
+            let store = Store::open(&data).await?;
+            let Some((_, toml)) = store.active_config().await? else { bail!("no hay configuración publicada") };
+            print!("{}", mtgate::sql::create_tables(&Config::from_toml(&toml)?));
+            Ok(())
+        }
         ["config", "versions"] => {
             let store = Store::open(&data).await?;
             for v in store.config_versions().await? {
@@ -88,6 +95,8 @@ async fn main() -> Result<()> {
             println!("pendientes {} | fallidas {} | no soportadas {} | total {}", c.pending, c.failed, c.unsupported, c.total);
             Ok(())
         }
+        ["wal", "recent", serial] => recent(&data, serial, 20).await,
+        ["wal", "recent", serial, n] => recent(&data, serial, n.parse().context("cantidad inválida")?).await,
         ["wal", "requeue-failed"] => requeue(&data, Status::Failed).await,
         ["wal", "requeue-unsupported"] => requeue(&data, Status::Unsupported).await,
         ["discovered"] => {
@@ -106,7 +115,7 @@ async fn main() -> Result<()> {
             Ok(())
         }
         _ => {
-            eprintln!("{}", include_str!("main.rs").lines().take(8).map(|l| l.trim_start_matches("//! ")).collect::<Vec<_>>().join("\n"));
+            eprintln!("{}", include_str!("main.rs").lines().take(9).map(|l| l.trim_start_matches("//! ")).collect::<Vec<_>>().join("\n"));
             std::process::exit(2);
         }
     }
@@ -159,6 +168,29 @@ async fn write_backup(store: &Store, data: &Path) -> Result<()> {
     if let Some((id, toml)) = store.active_config().await? {
         let text = format!("# Versión {id} activa en mtgate.db. Archivo de respaldo: los cambios se publican con `mtgate config publish`.\n\n{toml}");
         std::fs::write(data.join("devices.toml"), text)?;
+    }
+    Ok(())
+}
+
+/// Últimas tramas de un equipo con su estado, tipo y bytes, para diagnóstico.
+async fn recent(data: &Path, serial: &str, limit: i64) -> Result<()> {
+    let address: mt_proto::Address = serial.parse().context("serie inválida")?;
+    let store = Store::open(data).await?;
+    for e in store.wal_recent(address.serial(), limit).await? {
+        let when = chrono::DateTime::from_timestamp_millis(e.received_at).unwrap_or_default();
+        let kind = mt_proto::Frame::parse(&e.bytes).map(|f| format!("{:?}", f.kind())).unwrap_or_else(|err| err.to_string());
+        println!(
+            "#{} {} desde {} id {:#06x} {} intentos {} {}{}",
+            e.id,
+            when.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M:%S%.3f"),
+            e.peer,
+            e.frame_id,
+            e.status,
+            e.attempts,
+            kind,
+            e.error.map(|err| format!(" | {err}")).unwrap_or_default()
+        );
+        println!("  {}", e.bytes.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(" "));
     }
     Ok(())
 }

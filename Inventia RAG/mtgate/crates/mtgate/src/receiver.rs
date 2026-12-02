@@ -16,9 +16,16 @@ use tokio::sync::oneshot;
 use crate::shared::{DeviceState, Metrics, Shared, is_duplicate};
 use crate::store::{NewFrame, now_ms};
 
+/// Espera entre intentos de abrir el puerto al reanudar.
+const REBIND_RETRY: std::time::Duration = std::time::Duration::from_secs(2);
+
 /// Escucha en `bind` hasta que se pide apagar. Mientras la recepción está en
 /// pausa el socket queda cerrado. `ready` recibe la dirección real (útil con
 /// puerto 0 en las pruebas); al reanudar se vuelve a usar la misma.
+///
+/// Solo falla si el puerto no se puede abrir al arrancar. Si no se puede
+/// volver a abrir después de una pausa (otro proceso lo tomó), se reintenta
+/// cada [`REBIND_RETRY`] hasta lograrlo, se pause de nuevo o se apague.
 pub async fn run(shared: Arc<Shared>, bind: SocketAddr, ready: Option<oneshot::Sender<SocketAddr>>) -> Result<()> {
     let mut running = shared.control.receiver_running();
     let mut shutdown = shared.control.shutdown_signal();
@@ -37,7 +44,21 @@ pub async fn run(shared: Arc<Shared>, bind: SocketAddr, ready: Option<oneshot::S
                 _ = shutdown.changed() => return Ok(()),
             }
         }
-        let socket = UdpSocket::bind(bind).await?;
+        let socket = match UdpSocket::bind(bind).await {
+            Ok(s) => s,
+            // Al arrancar, el error se informa a quien inicia el servicio.
+            Err(e) if ready.is_some() => return Err(e.into()),
+            Err(e) => {
+                Metrics::inc(&shared.metrics.bind_errors);
+                tracing::error!(%bind, error = %e, "no se pudo reabrir el puerto UDP; se reintenta");
+                tokio::select! {
+                    _ = tokio::time::sleep(REBIND_RETRY) => {}
+                    _ = running.changed() => {}
+                    _ = shutdown.changed() => return Ok(()),
+                }
+                continue;
+            }
+        };
         bind = socket.local_addr()?;
         tracing::info!(%bind, "escuchando UDP");
         if let Some(tx) = ready.take() {
@@ -97,12 +118,12 @@ async fn handle(shared: &Shared, socket: &UdpSocket, datagram: &[u8], peer: Sock
         });
         state.peer = peer;
         state.last_seen_ms = now;
+        // El id se registra recién cuando la trama está en el WAL (más abajo):
+        // si se registrara antes y el WAL fallara, el reintento del equipo se
+        // tomaría por duplicado y se perdería.
         let dup = is_duplicate(state.last_frame_id, frame.header.frame_id);
         if dup {
             state.duplicates += 1;
-        } else {
-            state.last_frame_id = Some(frame.header.frame_id);
-            state.frames += 1;
         }
         dup
     };
@@ -135,6 +156,10 @@ async fn handle(shared: &Shared, socket: &UdpSocket, datagram: &[u8], peer: Sock
         return;
     }
     Metrics::inc(&m.frames_stored);
+    if let Some(state) = shared.devices.lock().expect("mutex de equipos").get_mut(&serial) {
+        state.last_frame_id = Some(frame.header.frame_id);
+        state.frames += 1;
+    }
     if policy == AckPolicy::AfterWal {
         ack(shared, socket, &frame, peer).await;
     }

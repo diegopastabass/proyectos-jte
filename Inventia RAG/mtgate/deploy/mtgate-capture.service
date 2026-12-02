@@ -1,0 +1,18 @@
+# Captura continua del tráfico UDP 7110 durante la prueba, un archivo por día.
+# Las capturas sirven para validar el decodificador con tramas reales.
+#   sudo mkdir -p /var/log/mtgate-capture
+#   sudo cp mtgate-capture.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now mtgate-capture
+
+[Unit]
+Description=Captura de tráfico UDP 7110 para mtgate
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/tcpdump -i any -nn -s 0 -U -Z root -G 86400 -w /var/log/mtgate-capture/mt-%%Y%%m%%d.pcap udp port 7110
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

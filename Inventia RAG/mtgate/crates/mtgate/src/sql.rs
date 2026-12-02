@@ -60,6 +60,31 @@ pub fn insert_batch(rows: &[Row]) -> Result<String, String> {
     Ok(sql)
 }
 
+/// `CREATE TABLE IF NOT EXISTS` para cada tabla de la configuración, con las
+/// columnas que escribe MTDP más `mt_time_2` (hora de inserción), como en RDS.
+/// Es para bases de prueba: en producción las tablas ya existen y sus tipos
+/// varían por cliente.
+pub fn create_tables(config: &mt_config::Config) -> String {
+    let tables: std::collections::BTreeSet<String> = config
+        .devices
+        .iter()
+        .filter(|d| d.enabled)
+        .flat_map(|d| [d.read_table(), d.logger_table()])
+        .filter(|t| is_identifier(t))
+        .map(str::to_lowercase)
+        .collect();
+    let mut sql = String::from("-- Generado con `mtgate config tables`. Solo para bases de prueba.\n");
+    for t in tables {
+        let _ = writeln!(
+            sql,
+            "CREATE TABLE IF NOT EXISTS \"{t}\" (mt_name varchar(255), mt_value varchar(255), mt_time timestamp, \
+             mt_quality varchar(5), mt_time_2 timestamp DEFAULT now());\n\
+             CREATE INDEX IF NOT EXISTS \"{t}_name_time\" ON \"{t}\" (mt_name, mt_time_2 DESC);"
+        );
+    }
+    sql
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -77,6 +102,19 @@ mod tests {
              INSERT INTO \"ssr_ranguil\" (mt_name, mt_value, mt_time, mt_quality) VALUES ('a''b', '1.5', '2026-11-18 14:48:50.500', '1'), ('c', '1.5', '2026-11-18 14:48:50.500', '1');\n\
              INSERT INTO \"mt_logger\" (mt_name, mt_value, mt_time, mt_quality) VALUES ('d', '1.5', '2026-11-18 14:48:50.500', '1');\n"
         );
+    }
+
+    #[test]
+    fn crea_una_tabla_por_destino() {
+        let config = mt_config::Config::from_toml(
+            "[[device]]\nname = \"A\"\nserial = \"1.2.3.4\"\nread_table = \"SSR_A\"\nlogger_table = \"SSR_A\"\n\
+             [[device]]\nname = \"B\"\nserial = \"1.2.3.5\"",
+        )
+        .unwrap();
+        let sql = create_tables(&config);
+        for table in ["\"ssr_a\"", "\"mt_read\"", "\"mt_logger\""] {
+            assert_eq!(sql.matches(&format!("CREATE TABLE IF NOT EXISTS {table}")).count(), 1, "{sql}");
+        }
     }
 
     #[test]

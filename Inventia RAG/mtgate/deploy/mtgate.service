@@ -1,0 +1,37 @@
+# Instalación sin Docker. Ver PRUEBA_MVP.md, "Alternativa sin Docker".
+#   sudo useradd --system --home /var/lib/mtgate --shell /usr/sbin/nologin mtgate
+#   sudo cp mtgate /usr/local/bin/ && sudo cp mtgate.service /etc/systemd/system/
+#   sudo install -D -m 600 mtgate.env /etc/mtgate/mtgate.env
+#   sudo systemctl daemon-reload && sudo systemctl enable --now mtgate
+# Los comandos de administración se ejecutan como el mismo usuario:
+#   sudo -u mtgate MTGATE_DATA=/var/lib/mtgate mtgate wal stats
+
+[Unit]
+Description=mtgate, receptor de equipos MT
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mtgate
+Group=mtgate
+StateDirectory=mtgate
+EnvironmentFile=/etc/mtgate/mtgate.env
+Environment=MTGATE_DATA=/var/lib/mtgate
+ExecStart=/usr/local/bin/mtgate run
+Restart=always
+RestartSec=2
+TimeoutStopSec=15
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

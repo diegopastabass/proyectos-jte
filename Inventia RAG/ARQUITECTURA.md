@@ -172,6 +172,7 @@ El panel web con autenticación está diseñado en [ADMIN.md](ADMIN.md): estado,
 | 1 | ✅ `mt-proto`: cabecera, ACK, Modbus y evento `'z'`, verificado contra el simulador | — |
 | 2 | ✅ `mt-config` + importador de `sample.xml`/`mt_aliases` (375/375 tags) | — |
 | 3 | ✅ Núcleo de `mtgate`: UDP, WAL, confirmación, escritura PostgreSQL, `mtgate.db` con versiones de configuración, pausa y recarga; equipos detectados; simulador. Falta `mt-tools decode/replay/diff`, que depende de las capturas | 1, 2 |
+| 3b | Prueba MVP en un servidor Linux con IP elástica propia, equipos de prueba y base de prueba, con captura de tráfico ([PRUEBA_MVP.md](PRUEBA_MVP.md)) | 3 |
 | 4 | Plano de control: API, usuarios, sesiones, roles, auditoría, métricas y SSE ([ADMIN.md](ADMIN.md) §2–7) | 3 |
 | 5 | Panel web React por pantallas ([ADMIN.md](ADMIN.md) §5, §8) | 4 |
 | 6 | Logger `'y'`, `'C'` y lo que muestren las capturas | 0 |

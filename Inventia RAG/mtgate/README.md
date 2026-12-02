@@ -15,6 +15,20 @@ Receptor propio para los equipos MT de Inventia, pensado para reemplazar a MT Da
 
 `mt-config` genera, a partir de la configuración de producción, los mismos 375 tags que MTDP registró en `mt_items.log`.
 
+## Despliegue
+
+`deploy/` tiene todo lo necesario para la prueba en un servidor:
+
+| Archivo | Uso |
+|---|---|
+| `Dockerfile` | Imagen con binario estático (musl) |
+| `docker-compose.yml` | `mtgate` + PostgreSQL de prueba |
+| `mtgate.env.example` | Variables del servicio |
+| `mtgate.service` | Instalación sin Docker, con systemd |
+| `mtgate-capture.service` | Captura continua de UDP 7110 |
+
+La guía paso a paso está en [../PRUEBA_MVP.md](../PRUEBA_MVP.md).
+
 ## Servicio
 
 ```bash
@@ -37,6 +51,8 @@ Otros comandos (todos aceptan `--data DIR`):
 | `config versions` / `config activate <id>` / `config export` | Historial, volver atrás, versión activa |
 | `wal stats` | Tramas pendientes, fallidas y no soportadas |
 | `wal requeue-failed` / `wal requeue-unsupported` | Devuelve tramas a la cola (después de corregir una tabla o de agregar un decodificador) |
+| `wal recent <serie> [n]` | Últimas tramas de un equipo, con estado, tipo, error y bytes en hex |
+| `config tables` | SQL para crear las tablas de todos los equipos en una base de prueba |
 | `discovered` | Equipos que envían datos sin estar configurados, con los bloques de su último evento |
 
 En el directorio de datos quedan `mtgate.db` (configuración versionada, WAL y equipos detectados) y `devices.toml`, un respaldo legible de la versión activa.

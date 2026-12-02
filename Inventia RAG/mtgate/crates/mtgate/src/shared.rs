@@ -136,6 +136,8 @@ pub struct Metrics {
     pub rows_inserted: AtomicU64,
     pub insert_errors: AtomicU64,
     pub wal_errors: AtomicU64,
+    /// Intentos fallidos de reabrir el puerto UDP al reanudar la recepción.
+    pub bind_errors: AtomicU64,
 }
 
 impl Metrics {

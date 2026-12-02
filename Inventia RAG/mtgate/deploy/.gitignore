@@ -1,0 +1,3 @@
+# Archivos del servidor que no se versionan
+import/
+mtgate.env

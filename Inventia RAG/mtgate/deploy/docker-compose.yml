@@ -1,0 +1,42 @@
+# Prueba MVP: mtgate + un PostgreSQL de prueba en el mismo servidor.
+# Ver PRUEBA_MVP.md en la raíz del proyecto.
+#
+#   cp mtgate.env.example mtgate.env   # y cambiar la clave
+#   docker compose up -d --build
+
+services:
+  mtgate:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: mtgate:mvp
+    # Red del host: mtgate ve la IP y el puerto reales de cada equipo (Docker
+    # podría reescribir el origen de los paquetes UDP) y escucha 7110 directo.
+    network_mode: host
+    restart: unless-stopped
+    env_file: mtgate.env
+    volumes:
+      - mtgate-data:/var/lib/mtgate
+      - ./import:/import:ro
+    depends_on:
+      - postgres
+    stop_grace_period: 15s
+
+  # Base de prueba. Para escribir en otra base (por ejemplo, una copia en RDS),
+  # cambiar MTGATE_DATABASE_URL y quitar este servicio.
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    env_file: mtgate.env
+    environment:
+      POSTGRES_USER: mtgate
+      POSTGRES_DB: telemetria
+    # Solo desde el propio servidor.
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql
+
+volumes:
+  mtgate-data:
+  pg-data:

@@ -1,6 +1,5 @@
-# Configuración real con credenciales y logs pesados del MTDP
-INVENTIA/MTopc2/sample.xml
-INVENTIA/MTopc2/*.log
-INVENTIA/MTopc2/mtlib.lic
+# Software, manuales, configuración y logs de Inventia (MT Data Provider):
+# son de terceros o tienen credenciales y datos de clientes. Nunca se versionan.
+INVENTIA/
 # Material de ingeniería inversa (pseudocódigo de binarios propietarios)
 re-work/

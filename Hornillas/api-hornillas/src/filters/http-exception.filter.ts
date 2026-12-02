@@ -4,8 +4,9 @@ import {
   ArgumentsHost,
   HttpException,
   Logger,
-} from '@nestjs/common';
-import { Request, Response } from 'express';
+} from "@nestjs/common";
+import { Request, Response } from "express";
+import { describirError } from "../common/errores";
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -16,22 +17,38 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const req = ctx.getRequest<Request>();
     const res = ctx.getResponse<Response>();
 
-    const status =
-      exception instanceof HttpException ? exception.getStatus() : 500;
+    if (exception instanceof HttpException) {
+      const status = exception.getStatus();
+      const message = exception.getResponse();
+      const linea = `${req.method} ${req.url} ${status} - ${JSON.stringify(message)}`;
+      // Los 4xx son errores del cliente (fecha inválida...): sin stack
+      if (status >= 500) {
+        const causa = (exception as { cause?: unknown }).cause;
+        this.logger.error(causa ? `${linea}\n${describirError(causa)}` : linea);
+      } else {
+        this.logger.warn(linea);
+      }
+      res.status(status).json({ success: false, statusCode: status, message });
+      return;
+    }
 
-    const message =
-      exception instanceof HttpException
-        ? exception.getResponse()
-        : 'Internal server error';
-
+    // Error no controlado: antes solo se veía "Internal server error". Ahora
+    // queda en el log el tipo, el mensaje, el error de PostgreSQL (código,
+    // detalle, consulta) y el stack.
     this.logger.error(
-      `${req.method} ${req.url} ${status} - ${JSON.stringify(message)}`,
+      `${req.method} ${req.url} 500\n${describirError(exception)}`,
     );
 
-    res.status(status).json({
+    res.status(500).json({
       success: false,
-      statusCode: status,
-      message,
+      statusCode: 500,
+      message: "Error interno del servidor",
+      // MOSTRAR_ERRORES=true en el .env agrega el motivo a la respuesta (solo
+      // para diagnosticar: puede exponer nombres de tablas y columnas).
+      ...(process.env.MOSTRAR_ERRORES === "true" && {
+        detalle:
+          exception instanceof Error ? exception.message : String(exception),
+      }),
     });
   }
 }

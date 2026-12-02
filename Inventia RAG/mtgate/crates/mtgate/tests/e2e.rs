@@ -197,6 +197,56 @@ async fn recibe_confirma_y_guarda_en_wal() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn una_falla_del_wal_no_convierte_el_reintento_en_duplicado() {
+    let dir = tempfile::tempdir().unwrap();
+    let gw = start(dir.path(), None).await;
+    let dev = Device::new();
+    let shared = gw.shared.clone();
+    let db = sqlx::SqlitePool::connect(&format!("sqlite://{}", dir.path().join("mtgate.db").display())).await.unwrap();
+
+    assert!(dev.send(gw.udp_addr, &z_frame(RANGUIL, 19, 0)));
+
+    // El WAL deja de aceptar escrituras: no se confirma.
+    sqlx::raw_sql("ALTER TABLE wal_frames RENAME TO wal_frames_off").execute(&db).await.unwrap();
+    assert!(!dev.send(gw.udp_addr, &z_frame(RANGUIL, 20, 0)));
+    assert_eq!(Metrics::get(&shared.metrics.wal_errors), 1);
+
+    // El equipo reintenta la misma trama cuando el WAL ya funciona: se guarda.
+    sqlx::raw_sql("ALTER TABLE wal_frames_off RENAME TO wal_frames").execute(&db).await.unwrap();
+    assert!(dev.send(gw.udp_addr, &z_frame(RANGUIL, 20, 0)));
+    assert_eq!(Metrics::get(&shared.metrics.frames_duplicate), 0);
+    assert_eq!(shared.store.wal_counts().await.unwrap().pending, 2);
+    gw.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn el_receptor_se_recupera_si_el_puerto_estaba_ocupado() {
+    let dir = tempfile::tempdir().unwrap();
+    let gw = start(dir.path(), None).await;
+    let dev = Device::new();
+    let shared = gw.shared.clone();
+
+    shared.control.pause_receiver();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    // Otro proceso toma el puerto mientras la recepción está en pausa.
+    let intruder = UdpSocket::bind(gw.udp_addr).unwrap();
+    shared.control.resume_receiver();
+    eventually("error al reabrir", async || Metrics::get(&shared.metrics.bind_errors) > 0).await;
+    assert!(!dev.send(gw.udp_addr, &z_frame(RANGUIL, 30, 0)));
+
+    // Al liberarse el puerto, el receptor vuelve solo.
+    drop(intruder);
+    let id = std::cell::Cell::new(31u16);
+    eventually("recepción recuperada", async || {
+        id.set(id.get() + 1);
+        dev.send(gw.udp_addr, &z_frame(RANGUIL, id.get(), 0))
+    })
+    .await;
+    assert!(shared.control.is_receiver_running());
+    gw.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn aplica_configuracion_publicada_en_caliente() {
     let dir = tempfile::tempdir().unwrap();
     let gw = start(dir.path(), None).await;

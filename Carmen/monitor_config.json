@@ -4,7 +4,7 @@
   "estanques": [
     {
       "id": "pozo",
-      "nombre": "Pozo",
+      "nombre": "Metálico",
       "endpoint": "/nivel_bajo",
       "divisor": 1,
       "unidad": "m",
@@ -13,12 +13,16 @@
     },
     {
       "id": "sentina",
-      "nombre": "Sentina",
+      "nombre": "Cerro",
       "endpoint": "/nivel_sentina",
       "divisor": 100,
       "unidad": "m",
       "nivel_alerta": 1,
-      "nivel_rebalse": 2.2
+      "nivel_rebalse": 2.2,
+      "lecturas_iguales_alerta": 10
     }
-  ]
+  ],
+  "parametros": {
+    "DESTINO_SENAL": "admin"
+  }
 }

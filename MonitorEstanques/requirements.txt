@@ -1,3 +1,5 @@
 requests>=2.28
 python-dotenv>=1.0
 tzdata; sys_platform == "win32"
+# Solo sitios con "fuente": "mysql" (Guindo); el script lo importa solo si lo necesita
+mysql-connector-python>=8.0

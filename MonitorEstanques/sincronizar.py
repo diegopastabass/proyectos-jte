@@ -43,6 +43,7 @@ DESTINOS = {
     "Montes": "monitorMontes.py",
     "Undurraga": "monitorUndurraga.py",
     "Viveros/services": "monitorConexionViveros.py",
+    "Guindo": "monitorEstanqueGuindo.py",  # "fuente": "mysql" (sin API)
 }
 
 

@@ -3,8 +3,14 @@ Servicio unificado de monitoreo de estanques y conexión de equipos.
 
 Este archivo es IDÉNTICO en todos los sitios (se copia con sincronizar.py).
 Lo propio de cada sitio vive junto a él:
-  - monitor_config.json : sitio, URL base de la API, estanques y umbrales por defecto.
-  - .env                : credenciales de UltraMsg y overrides de parámetros/umbrales.
+  - monitor_config.json : sitio, fuente de datos (API o MySQL), estanques y umbrales por defecto.
+  - .env                : credenciales de UltraMsg (y de MySQL) y overrides de parámetros/umbrales.
+
+Fuente de datos ("fuente" en monitor_config.json):
+  - "api"   (por defecto): la API pública del sitio ("api_base" + "endpoint" de cada estanque).
+  - "mysql" (v1.4.0): lee la tabla cruda directo de MySQL, para sitios sin API (Guindo).
+            Requiere "mysql": {"tabla": ...}, "sensor" en cada estanque y "sensores" en "conexion";
+            credenciales MY_HOST, MY_USER, MY_PASSWORD, MY_DATABASE (y MY_PORT) en .env.
 
 Ambos archivos se releen en cada ciclo, así que un cambio de umbral no requiere reiniciar.
 
@@ -16,6 +22,7 @@ Uso:
 
 import argparse
 import json
+import re
 import logging
 import os
 import subprocess
@@ -27,7 +34,7 @@ from logging.handlers import RotatingFileHandler
 import requests
 from dotenv import load_dotenv
 
-VERSION = "1.2.0"
+VERSION = "1.4.0"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ENV_PATH = os.path.join(BASE_DIR, ".env")
@@ -43,16 +50,18 @@ PARAMETROS_DEFECTO = {
     "VENTANA_MAXIMA_MINUTOS": 120,        # ventana máxima si en la normal no hay suficientes muestras
     "MIN_MUESTRAS": 5,                    # muestras mínimas para estimar tendencia
     "MIN_SPAN_MINUTOS": 5,                # duración mínima cubierta por las muestras
-    "MUESTRAS_MAX": 500,                  # ?limit= que se pide a la API
+    "MUESTRAS_MAX": 500,                  # ?limit= que se pide a la API (o LIMIT en MySQL)
     "UMBRAL_DESCONEXION_MINUTOS": 30,
     "RECORDATORIO_DESCONEXION_HORAS": 24, # 0 = no recordar
     "UMBRAL_FALLOS_API": 5,               # ciclos fallidos seguidos antes de avisar al admin
-    "API_TIMEOUT": 20,
-    "API_INTENTOS": 2,
+    "API_TIMEOUT": 20,                    # también es el timeout de conexión a MySQL
+    "API_INTENTOS": 2,                    # también son los intentos de conexión a MySQL
     "ALERTAR_NIVEL_ESTABLE": False,       # alertar nivel crítico aunque no esté bajando
     "REINICIO_SERVICIO_WINDOWS": "",      # nombre de servicio a reiniciar al detectar desconexión (vacío = no)
     "REINICIO_COOLDOWN_MINUTOS": 60,
     "DESTINO_DESCONEXION": "admin",       # "admin" o "cliente" (TO): a quién van las alertas de desconexión y su recuperación
+    "REPETIR_SENAL_MINUTOS": 60,          # recordatorio de nivel congelado (0 = un solo aviso)
+    "DESTINO_SENAL": "cliente",           # "cliente" o "admin": a quién van las alertas de pérdida de señal
 }
 
 MAX_TIEMPO_VACIADO_SEG = 7 * 86400
@@ -105,9 +114,35 @@ def cargar_configuracion():
     except json.JSONDecodeError as e:
         raise ConfigError(f"monitor_config.json inválido: {e}")
 
-    for clave in ("sitio", "api_base"):
+    fuente = str(archivo.get("fuente", "api")).strip().lower()
+    if fuente not in ("api", "mysql"):
+        raise ConfigError(f"'fuente' debe ser 'api' o 'mysql', no {fuente!r}")
+    requeridas = ("sitio", "api_base") if fuente == "api" else ("sitio", "mysql")
+    for clave in requeridas:
         if not archivo.get(clave):
             raise ConfigError(f"Falta '{clave}' en monitor_config.json")
+    # Clave que identifica de dónde sale cada serie: "endpoint" en la API, "sensor" (mt_name) en MySQL
+    clave_origen = "endpoint" if fuente == "api" else "sensor"
+
+    mysql = None
+    if fuente == "mysql":
+        m = archivo["mysql"]
+        tabla = str(m.get("tabla", ""))
+        # El nombre de la tabla va dentro del SQL (no se puede parametrizar): solo letras, números y _
+        if not re.fullmatch(r"[A-Za-z0-9_]+", tabla):
+            raise ConfigError(f"'mysql.tabla' inválida: {tabla!r}")
+        try:
+            puerto = int(_env("MY_PORT") or m.get("puerto", 3306))
+        except ValueError:
+            raise ConfigError(f"MY_PORT inválido: {_env('MY_PORT')!r}")
+        mysql = {
+            "tabla": tabla,
+            "host": _env("MY_HOST"),
+            "port": puerto,
+            "user": _env("MY_USER"),
+            "password": os.getenv("MY_PASSWORD"),
+            "database": _env("MY_DATABASE"),
+        }
 
     params = {}
     json_params = archivo.get("parametros", {})
@@ -131,15 +166,21 @@ def cargar_configuracion():
         destino = "admin"
     params["DESTINO_DESCONEXION"] = destino
 
+    destino = str(params["DESTINO_SENAL"]).strip().lower()
+    if destino not in ("admin", "cliente"):
+        logger.warning(f"DESTINO_SENAL inválido ({destino!r}); se usa 'cliente'.")
+        destino = "cliente"
+    params["DESTINO_SENAL"] = destino
+
     estanques = []
     for e in archivo.get("estanques", []):
-        if not e.get("id") or not e.get("endpoint"):
-            raise ConfigError(f"Estanque sin 'id' o 'endpoint': {e}")
+        if not e.get("id") or not e.get(clave_origen):
+            raise ConfigError(f"Estanque sin 'id' o '{clave_origen}': {e}")
         sufijo = str(e["id"]).upper()
         estanque = {
             "id": str(e["id"]),
             "nombre": e.get("nombre", str(e["id"])),
-            "endpoint": e["endpoint"],
+            "origen": e[clave_origen],
             "divisor": float(e.get("divisor", 1)),
             "unidad": e.get("unidad", "m"),
             "banda_muerta_por_min": float(e.get("banda_muerta_por_min", 0.001)),
@@ -154,12 +195,33 @@ def cargar_configuracion():
             except ValueError:
                 logger.warning(f"Umbral inválido {env_base}_{sufijo}={valor!r}; se usa el del json")
                 estanque[clave] = e.get(clave)
+        # Opcional: lecturas consecutivas idénticas que indican pérdida de señal (0 = desactivado)
+        valor = _env(f"LECTURAS_IGUALES_{sufijo}", "LECTURAS_IGUALES")
+        if valor is None:
+            valor = e.get("lecturas_iguales_alerta", 0)
+        try:
+            iguales = int(valor or 0)
+        except (TypeError, ValueError):
+            logger.warning(f"Valor inválido LECTURAS_IGUALES_{sufijo}={valor!r}; alerta de señal desactivada")
+            iguales = 0
+        estanque["lecturas_iguales"] = iguales if iguales >= 2 else 0
         estanques.append(estanque)
 
     conexion = archivo.get("conexion")
     if conexion:
+        if fuente == "api":
+            if not conexion.get("endpoint"):
+                raise ConfigError("Falta 'endpoint' en 'conexion'")
+            origen, sensores = conexion["endpoint"], None
+        else:
+            # Sin API no hay snapshot: se revisa la hora del último dato de cada sensor de la lista
+            sensores = conexion.get("sensores")
+            if not sensores or not isinstance(sensores, list):
+                raise ConfigError("Con 'fuente': 'mysql', 'conexion' necesita la lista 'sensores'")
+            origen = f"MySQL {mysql['tabla']}"
         conexion = {
-            "endpoint": conexion["endpoint"],
+            "origen": origen,
+            "sensores": sensores,
             "modo": conexion.get("modo", "equipo"),
             "nombre": conexion.get("nombre", "Equipo"),
             "ignorar": set(conexion.get("ignorar_sensores", [])),
@@ -169,8 +231,12 @@ def cargar_configuracion():
 
     return {
         "sitio": archivo["sitio"],
-        "tz_api": zona_horaria(archivo.get("zona_horaria_api")),
-        "api_base": archivo["api_base"].rstrip("/"),
+        "fuente": fuente,
+        "mysql": mysql,
+        # Hora sin zona: en MySQL se asume hora de Chile (los apr_* guardan mt_time_2 así)
+        "tz_api": zona_horaria(archivo.get("zona_horaria_api")
+                               or (archivo["mysql"].get("zona_horaria", "America/Santiago") if mysql else None)),
+        "api_base": (archivo.get("api_base") or "").rstrip("/"),
         "estanques": estanques,
         "conexion": conexion,
         "params": params,
@@ -188,6 +254,14 @@ def validar_credenciales(cfg):
     faltan = [n for n, v in (("API_URL", um["url"]), ("API_TOKEN", um["token"])) if not v]
     if cfg["estanques"] and not um["to"]:
         faltan.append("API_TO")
+    if cfg["fuente"] == "mysql":
+        my = cfg["mysql"]
+        faltan += [n for n, v in (("MY_HOST", my["host"]), ("MY_USER", my["user"]),
+                                  ("MY_DATABASE", my["database"])) if not v]
+        try:
+            import mysql.connector  # noqa: F401
+        except ImportError:
+            raise ConfigError("'fuente': 'mysql' requiere el paquete mysql-connector-python (pip install)")
     if faltan:
         raise ConfigError(f"Faltan variables en .env: {', '.join(faltan)}")
     if not um["to_admin"]:
@@ -202,7 +276,7 @@ def cargar_estado():
             estado = json.load(f)
     except (FileNotFoundError, json.JSONDecodeError):
         estado = {}
-    for clave in ("desconexion", "alertas", "api"):
+    for clave in ("desconexion", "alertas", "api", "senal"):
         estado.setdefault(clave, {})
     estado.setdefault("ultimo_reinicio", None)
     return estado
@@ -237,11 +311,15 @@ def parse_time(valor, tz_api=timezone.utc):
     """ISO 8601 de la API -> datetime aware en UTC.
 
     Si la hora viene sin zona (p. ej. Cumpeo entrega hora Chile sin 'Z') se interpreta en tz_api.
+    También acepta un datetime (lo que devuelve MySQL).
     """
-    texto = str(valor).strip()
-    if texto.endswith("Z"):
-        texto = texto[:-1] + "+00:00"
-    dt = datetime.fromisoformat(texto)
+    if isinstance(valor, datetime):
+        dt = valor
+    else:
+        texto = str(valor).strip()
+        if texto.endswith("Z"):
+            texto = texto[:-1] + "+00:00"
+        dt = datetime.fromisoformat(texto)
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=tz_api)
     return dt.astimezone(timezone.utc)
@@ -359,9 +437,47 @@ def consultar_api(url, params, cfg):
     raise ApiError(str(ultimo_error))
 
 
+def consultar_mysql(consultas, cfg):
+    """Ejecuta [(sql, parámetros)] en una sola conexión y devuelve la lista de resultados (fetchall).
+
+    Los errores de conexión o de consulta se reportan como ApiError, igual que una API caída.
+    """
+    import mysql.connector
+
+    p, my = cfg["params"], cfg["mysql"]
+    ultimo_error = None
+    for intento in range(1, p["API_INTENTOS"] + 1):
+        conn = None
+        try:
+            conn = mysql.connector.connect(host=my["host"], port=my["port"], user=my["user"],
+                                           password=my["password"], database=my["database"],
+                                           connection_timeout=p["API_TIMEOUT"])
+            cursor = conn.cursor()
+            resultados = []
+            for sql, parametros in consultas:
+                cursor.execute(sql, parametros)
+                resultados.append(cursor.fetchall())
+            cursor.close()
+            return resultados
+        except mysql.connector.Error as e:
+            ultimo_error = e
+            logger.warning(f"Intento {intento}/{p['API_INTENTOS']} fallido en MySQL {my['host']}: {e}")
+            if intento < p["API_INTENTOS"]:
+                time.sleep(2)
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except mysql.connector.Error:
+                    pass
+    raise ApiError(str(ultimo_error))
+
+
 def obtener_serie(estanque, cfg):
     """Serie [(time_utc, nivel)] ordenada ascendente y en la unidad final (ya dividida)."""
-    url = cfg["api_base"] + estanque["endpoint"]
+    if cfg["fuente"] == "mysql":
+        return obtener_serie_mysql(estanque, cfg)
+    url = cfg["api_base"] + estanque["origen"]
     data = consultar_api(url, {"limit": cfg["params"]["MUESTRAS_MAX"]}, cfg)
     if not isinstance(data, list):
         raise ApiError(f"Respuesta inesperada (se esperaba una lista): {str(data)[:200]}")
@@ -377,10 +493,36 @@ def obtener_serie(estanque, cfg):
     return serie[-cfg["params"]["MUESTRAS_MAX"]:]
 
 
+def obtener_serie_mysql(estanque, cfg):
+    """Igual que obtener_serie, leyendo mt_value/mt_time_2 del sensor (mt_name) en la tabla cruda."""
+    tabla = cfg["mysql"]["tabla"]
+    sql = (f"SELECT mt_value, mt_time_2 FROM {tabla} "
+           f"WHERE mt_name = %s ORDER BY mt_time_2 DESC LIMIT %s")
+    filas = consultar_mysql([(sql, (estanque["origen"], cfg["params"]["MUESTRAS_MAX"]))], cfg)[0]
+    por_tiempo, invalidas = {}, 0
+    for valor, hora in filas:
+        try:
+            por_tiempo[parse_time(hora, cfg["tz_api"])] = float(valor) / estanque["divisor"]
+        except (TypeError, ValueError):
+            # mt_value es texto: una lectura corrupta no debe dejar ciego al monitor
+            invalidas += 1
+    if invalidas:
+        logger.warning(f"{estanque['nombre']}: {invalidas} lectura(s) no numérica(s) ignorada(s).")
+    return sorted(por_tiempo.items())
+
+
 def obtener_snapshot(cfg):
-    """{sensor: time_utc} desde el endpoint de snapshot."""
+    """{sensor: time_utc} desde el endpoint de snapshot (o, en MySQL, el último dato de cada sensor)."""
     conexion = cfg["conexion"]
-    data = consultar_api(cfg["api_base"] + conexion["endpoint"], None, cfg)
+    if cfg["fuente"] == "mysql":
+        tabla = cfg["mysql"]["tabla"]
+        sql = f"SELECT MAX(mt_time_2) FROM {tabla} WHERE mt_name = %s"
+        sensores = [s for s in conexion["sensores"] if s not in conexion["ignorar"]]
+        resultados = consultar_mysql([(sql, (s,)) for s in sensores], cfg)
+        # Un sensor sin ninguna fila queda con None: evaluar_desconexion lo trata como "sin registros"
+        return {s: (parse_time(filas[0][0], cfg["tz_api"]) if filas and filas[0][0] else None)
+                for s, filas in zip(sensores, resultados)}
+    data = consultar_api(cfg["api_base"] + conexion["origen"], None, cfg)
     if isinstance(data, dict) and isinstance(data.get("snapshot"), dict):
         data = data["snapshot"]
     if not isinstance(data, dict):
@@ -400,19 +542,23 @@ def registrar_resultado_api(clave, error, cfg, estado, notif):
     """Cuenta ciclos fallidos por endpoint; avisa al admin al llegar al umbral y al recuperarse."""
     reg = estado["api"].setdefault(clave, {"fallos": 0, "alertado": False})
     sitio = cfg["sitio"]
+    if cfg["fuente"] == "mysql":
+        nombre, etiqueta, origen = "BASE DE DATOS", "la base de datos", "Origen"
+    else:
+        nombre, etiqueta, origen = "API", "la API", "Endpoint"
     if error is None:
         if reg["alertado"]:
-            notif.admin(f"✅ API RECUPERADA ✅\nSitio: {sitio}\nEndpoint: {clave}")
+            notif.admin(f"✅ {nombre} RECUPERADA ✅\nSitio: {sitio}\n{origen}: {clave}")
         reg["fallos"], reg["alertado"] = 0, False
         return
     reg["fallos"] += 1
-    logger.error(f"{clave}: error de API ({reg['fallos']} ciclo(s) seguido(s)): {error}")
+    logger.error(f"{clave}: error de {etiqueta} ({reg['fallos']} ciclo(s) seguido(s)): {error}")
     if reg["fallos"] >= cfg["params"]["UMBRAL_FALLOS_API"] and not reg["alertado"]:
         enviado = notif.admin(
-            f"⚠️ ALERTA API ⚠️\n"
+            f"⚠️ ALERTA {nombre} ⚠️\n"
             f"Sitio: {sitio}\n"
-            f"Endpoint: {clave}\n"
-            f"La API falla desde hace {reg['fallos']} ciclos seguidos; "
+            f"{origen}: {clave}\n"
+            f"{etiqueta[0].upper() + etiqueta[1:]} falla desde hace {reg['fallos']} ciclos seguidos; "
             f"no se puede verificar nivel ni conexión.\n"
             f"Último error: {str(error)[:300]}"
         )
@@ -518,7 +664,7 @@ def enviar_eventos_desconexion(eventos, cfg, estado, notif):
 
     def bloque(nombre, ultimo_dato):
         if ultimo_dato is None:
-            return f"{nombre}\nNo hay registros en la API."
+            return f"{nombre}\nNo hay registros en {'la base de datos' if cfg['fuente'] == 'mysql' else 'la API'}."
         return (f"{nombre}\n"
                 f"Tiempo sin datos: {formatear_duracion((ahora - ultimo_dato).total_seconds())}.\n"
                 f"Último dato: {hora_local(ultimo_dato)}")
@@ -622,17 +768,91 @@ def evaluar_nivel(estanque, serie, cfg, estado, notif):
         estado["alertas"].pop(clave_rebalse, None)
 
 
+# ================== PÉRDIDA DE SEÑAL (NIVEL CONGELADO) ==================
+
+def lecturas_finales_iguales(serie):
+    """Cuántas de las últimas lecturas tienen exactamente el mismo valor."""
+    n = 0
+    for _, valor in reversed(serie):
+        if valor != serie[-1][1]:
+            break
+        n += 1
+    return n
+
+
+def evaluar_senal(estanque, serie, cfg, estado, notif):
+    """Aviso cuando el nivel llega repetido: el sensor del estanque perdió la señal
+    con el equipo principal, que sigue enviando el último valor recibido."""
+    clave = estanque["id"]
+    minimo = estanque["lecturas_iguales"]
+    if not minimo or not serie:
+        estado["senal"].pop(clave, None)
+        return
+
+    p = cfg["params"]
+    enviar = notif.cliente if p["DESTINO_SENAL"] == "cliente" else notif.admin
+    sitio, nombre, unidad = cfg["sitio"], estanque["nombre"], estanque["unidad"]
+    ahora = ahora_utc()
+    nivel = serie[-1][1]
+    n = lecturas_finales_iguales(serie)
+    reg = estado["senal"].get(clave)
+
+    if n >= minimo:
+        nuevo = reg is None or reg["valor"] != nivel
+        if not nuevo:
+            repetir = p["REPETIR_SENAL_MINUTOS"]
+            if repetir <= 0 or ahora - desde_iso(reg["ultimo_aviso"]) < timedelta(minutes=repetir):
+                return
+        desde = serie[-n][0] if nuevo else desde_iso(reg["desde"])
+        titulo = "⚠️ ALERTA PÉRDIDA DE SEÑAL ⚠️" if nuevo else "⚠️ SEÑAL AÚN SIN CAMBIOS ⚠️"
+        mensaje = (f"{titulo}\n"
+                   f"Sitio: {sitio}\n"
+                   f"Estanque: {nombre}\n"
+                   f"El nivel se repite sin variar: {formatear_nivel(nivel, unidad)}\n"
+                   f"Sin cambios desde: {hora_local(desde)}\n"
+                   f"El nivel real puede ser distinto; revisar el estanque y su enlace.")
+        if enviar(mensaje):
+            estado["senal"][clave] = {"valor": nivel, "desde": a_iso(desde), "ultimo_aviso": a_iso(ahora)}
+    elif reg is not None:
+        mensaje = (f"✅ SEÑAL RECUPERADA ✅\n"
+                   f"Sitio: {sitio}\n"
+                   f"Estanque: {nombre}\n"
+                   f"Nivel actual: {formatear_nivel(nivel, unidad)}\n"
+                   f"Estuvo repetido en {formatear_nivel(reg['valor'], unidad)} "
+                   f"desde {hora_local(desde_iso(reg['desde']))}.")
+        if enviar(mensaje):
+            estado["senal"].pop(clave, None)
+
+
 # ================== CICLO ==================
+
+def clave_fuente(origen, cfg):
+    """Clave del contador de fallos: el endpoint en la API (compatible con estados anteriores).
+
+    En MySQL todas las consultas van a la misma base: una sola clave, para avisar una vez.
+    """
+    if cfg["fuente"] == "mysql":
+        return f"MySQL {cfg['mysql']['tabla']}"
+    return origen
+
 
 def ejecutar_ciclo(cfg, estado, notif):
     eventos = {"nuevos": [], "recordatorios": [], "recuperados": []}
+    registrados = set()
+
+    def registrar(origen, error):
+        # Un resultado por clave y ciclo: en MySQL varias consultas comparten la clave
+        clave = clave_fuente(origen, cfg)
+        if clave not in registrados:
+            registrados.add(clave)
+            registrar_resultado_api(clave, error, cfg, estado, notif)
 
     for estanque in cfg["estanques"]:
         try:
             serie = obtener_serie(estanque, cfg)
-            registrar_resultado_api(estanque["endpoint"], None, cfg, estado, notif)
+            registrar(estanque["origen"], None)
         except ApiError as e:
-            registrar_resultado_api(estanque["endpoint"], e, cfg, estado, notif)
+            registrar(estanque["origen"], e)
             continue
 
         ultimo = serie[-1][0] if serie else None
@@ -640,15 +860,16 @@ def ejecutar_ciclo(cfg, estado, notif):
         if evaluar_desconexion(f"estanque:{estanque['id']}", f"Estanque: {estanque['nombre']}",
                                ultimo, cfg, estado, eventos):
             continue
+        evaluar_senal(estanque, serie, cfg, estado, notif)
         evaluar_nivel(estanque, serie, cfg, estado, notif)
 
     conexion = cfg["conexion"]
     if conexion:
         try:
             tiempos = obtener_snapshot(cfg)
-            registrar_resultado_api(conexion["endpoint"], None, cfg, estado, notif)
+            registrar(conexion["origen"], None)
         except ApiError as e:
-            registrar_resultado_api(conexion["endpoint"], e, cfg, estado, notif)
+            registrar(conexion["origen"], e)
             tiempos = None
         if tiempos is not None:
             if conexion["modo"] == "sensor":
@@ -676,7 +897,7 @@ def main():
         logger.critical(f"Configuración inválida: {e}")
         sys.exit(1)
 
-    logger.info(f"Monitor de estanques v{VERSION} iniciado. Sitio: {cfg['sitio']}, "
+    logger.info(f"Monitor de estanques v{VERSION} iniciado. Sitio: {cfg['sitio']}, fuente: {cfg['fuente']}, "
                 f"{len(cfg['estanques'])} estanque(s), conexión por snapshot: {'sí' if cfg['conexion'] else 'no'}.")
     estado = cargar_estado()
 

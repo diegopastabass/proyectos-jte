@@ -1,0 +1,30 @@
+{
+  "sitio": "APR Guindo Alto",
+  "fuente": "mysql",
+  "mysql": {
+    "tabla": "apr_guindo_alto",
+    "zona_horaria": "America/Santiago"
+  },
+  "estanques": [
+    {
+      "id": "estanque",
+      "nombre": "Estanque",
+      "sensor": "BOMBA_GUINDO_ALTO--slave.REG116",
+      "divisor": 100,
+      "unidad": "m",
+      "nivel_alerta": 1.5,
+      "nivel_rebalse": 3.4
+    }
+  ],
+  "conexion": {
+    "modo": "sensor",
+    "sensores": [
+      "BOMBA_GUINDO_ALTO--slave.bomba",
+      "TK_GUINDO_ALTO--slave.estanque"
+    ],
+    "nombres": {
+      "BOMBA_GUINDO_ALTO--slave.bomba": "Equipo bomba (BOMBA_GUINDO_ALTO)",
+      "TK_GUINDO_ALTO--slave.estanque": "Equipo estanque (TK_GUINDO_ALTO)"
+    }
+  }
+}

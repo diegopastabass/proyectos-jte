@@ -15,6 +15,7 @@ Contexto y análisis completo en [HOMOGENEIZACION_MONITOREO.md](HOMOGENEIZACION_
 - **Archivos que genera junto al script**: `logs_monitor.txt` (rotativo, 5 × 5 MB) y `estado_monitor.json` (estado de alertas y desconexiones, para no repetir avisos al reiniciar). Ambos están en `.gitignore`.
 - **Nombres visibles en modo `sensor`** (v1.1.0): `conexion.nombres` en `monitor_config.json` mapea cada sensor a un nombre para los avisos (si falta, se usa `Sensor: <nombre>`). Es opcional, así que los sitios con la v1.0.0 no necesitan actualizarse.
 - **Destino de la desconexión** (v1.2.0): `DESTINO_DESCONEXION` en `parametros` de `monitor_config.json` (o en `.env`) acepta `admin` (por defecto, grupo admin) o `cliente` (`API_TO`). Aplica a la alerta de desconexión y a la de conexión restablecida; las alertas de API y de reinicio siguen yendo al admin. Sitios que lo usan: **Idahue** (2026-11-28). Los demás sitios siguen en `admin` sin cambios.
+- **Fuente MySQL para sitios sin API** (v1.4.0): con `"fuente": "mysql"` en `monitor_config.json` el script lee la tabla cruda (`mt_name`, `mt_value`, `mt_time_2`) directo de MySQL, con las credenciales `MY_HOST`, `MY_USER`, `MY_PASSWORD`, `MY_DATABASE` (y `MY_PORT`) del `.env`. Cada estanque lleva `sensor` (el `mt_name`) en vez de `endpoint`, y `conexion` lleva la lista `sensores` (se revisa la hora del último dato de cada uno). La hora sin zona se interpreta como hora de Chile (`mysql.zona_horaria`). Una base caída da **un** aviso "ALERTA BASE DE DATOS" al admin tras `UMBRAL_FALLOS_API` ciclos. Necesita `mysql-connector-python` (ya está en `requirements.txt`); los sitios con API no cambian. Sitios que lo usan: **Guindo** (2026-12-07).
 - **Prueba sin enviar mensajes**: `python <script>.py --una-vez --sin-enviar` ejecuta un ciclo, imprime los mensajes que enviaría y no guarda estado.
 
 ### Pasos comunes para cada sitio (marcados como "pasos comunes" más abajo)
@@ -101,6 +102,7 @@ En estos sitios ya no se necesitan `mysql-connector-python` ni `psycopg2`.
   - Pasos comunes. Usa `/ranguil/nivel` (÷100) y `/nivel2`, más la desconexión del equipo por snapshot.
   - [ ] **Detener y eliminar** en el servidor el proceso de `ConnectionMonitorRanguil.py`. Ojo: ese avisaba al **grupo del cliente** y ahora la desconexión va al admin.
 - [ ] **Carmen Bajo**: `Carmen/monitorEstanqueCarmen.py` + `monitor_config.json`
+  - 2026-12-04: copiado a LINUX_02 (`~/compartido/monitores/carmen/`, `monitor-carmen.service`), activo con v1.3.0 (alerta de pérdida de señal: Cerro, 10 lecturas, a admin). Las copias del repo de los demás sitios quedaron en v1.3.0, compatible (la alerta viene desactivada); no desplegadas. Comandos en `Carmen/DOCUMENTACION.md`.
   - Recomendado tener antes la Fase 1 (Carmen). Sin ella funciona igual, pero con 100 muestras.
   - Pasos comunes. Antes **se caía con la primera alerta** (`NameError`) y leía `API_TOKEN` cuando el `.env` tiene `TOKEN`.
 - [ ] **Los Aromos**: `Aromos/monitorAromos.py` + `monitor_config.json`
@@ -117,6 +119,14 @@ En estos sitios ya no se necesitan `mysql-connector-python` ni `psycopg2`.
   - **Requiere la Fase 1 (Bucalemu)**. Sin ella recibe 404.
   - Pasos comunes. Mantiene sus umbrales: crítico 1 m (Alto y Casuto 2 m), rebalse 4.25/4.30 m, y repetición cada 30 min.
   - [ ] Agregar al `.env` del servidor `API_URL`, `API_TOKEN`, `API_TO` y `API_TO_ADMIN`. El `.env` local no los tenía: los valores salieron de la copia con credenciales que se eliminó.
+
+- [ ] **APR Guindo Alto**: `Guindo/monitorEstanqueGuindo.py` + `monitor_config.json` (2026-12-07, v1.4.0, **sin API**: `"fuente": "mysql"`, tabla `apr_guindo_alto`)
+  - Pasos comunes, con `mysql-connector-python` instalado. El `.env` necesita además `MY_HOST`, `MY_USER`, `MY_PASSWORD` y `MY_DATABASE` (los mismos que usaba el script anterior).
+  - Estanque: `BOMBA_GUINDO_ALTO--slave.REG116` ÷100, crítico 1,5 m y rebalse 3,4 m (los del script anterior). Desconexión por sensor de los dos equipos: `BOMBA_GUINDO_ALTO--slave.bomba` y `TK_GUINDO_ALTO--slave.estanque`. Si cae el equipo bomba, el aviso agrupado lista el estanque y el equipo bomba.
+  - Probado el 2026-12-07 contra la BD real (lecturas cada 2 min, nivel 2,88 m) y con un UltraMsg falso: desconexión, sin repetición, recuperación, BD caída (un aviso), BD recuperada y nivel crítico.
+  - [ ] Agregar `API_TO_ADMIN` al `.env` del servidor (el local ya lo tiene). Antes la desconexión no existía y el script leía `API_TOKEN`/`API_TO` con un `.env` que tiene `TOKEN`/`TO`, así que **las alertas no salían**.
+  - Corrige los bugs del script anterior: tiempo de vaciado que volvía a 0 a las 24 h, "Todo normal" justo después de alertar y alerta cada 5 min por una sola bajada entre dos lecturas (ahora usa regresión en 30 min).
+  - El log pasa de `logs.txt` a `logs_monitor.txt`.
 
 ### Solo desconexión
 
@@ -154,11 +164,8 @@ En estos sitios ya no se necesitan `mysql-connector-python` ni `psycopg2`.
 
 ## Fuera de esta implementación
 
-- **Guindo** (`Guindo/monitorEstanqueGuindo.py` y su copia `Llaveria/monitorEstanqueGuindo.py`) y **Llaveria** (`Llaveria/monitorEstanqueLlaveria.py`): no tienen API y habría que crearla. **No se tocaron.**
-  - Guindo conserva estos bugs:
-    - lee `API_TOKEN` y su `.env` tiene `TOKEN`;
-    - el tiempo de vaciado vuelve a cero a las 24 h;
-    - registra "Todo normal" justo después de alertar.
+- **Guindo** ya está en el monitor unificado con `"fuente": "mysql"` (v1.4.0, ver Fase 2). Queda la copia antigua `Llaveria/monitorEstanqueGuindo.py`, que se puede borrar.
+- **Llaveria** (`Llaveria/monitorEstanqueLlaveria.py`): sin API. **No se tocó**; se puede migrar igual que Guindo (`"fuente": "mysql"`, tabla `apr_llaveria`, sondajes 1 y 2).
   - Llaveria conserva estos bugs:
     - el tiempo de vaciado vuelve a cero a las 24 h;
     - la desconexión compara la hora local con la de la BD.

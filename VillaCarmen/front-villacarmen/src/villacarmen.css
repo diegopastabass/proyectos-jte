@@ -1,0 +1,374 @@
+/* Página de SSR Villa Carmen (base: Carmen, plantilla Balsas/Hornillas). Los colores de estado son los del diagrama
+   (scada.css) y solo se usan para estado. */
+:root {
+  --vc-fondo: #f2f4f7;
+  --vc-superficie: #ffffff;
+  --vc-tinta: #1f2933;
+  --vc-tenue: #66727f;
+  --vc-linea: #e2e7ed;
+  --vc-agua: #0f7a91;
+  --vc-ok: #22c55e;
+  --vc-ok-texto: #15803d;
+  --vc-aviso: #f59e0b;
+  --vc-alarma: #dc2626;
+}
+
+body {
+  background-color: var(--vc-fondo);
+  color: var(--vc-tinta);
+}
+
+.vc-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.vc-page .navbar {
+  background-color: var(--vc-superficie) !important;
+  border: 1px solid var(--vc-linea);
+  box-shadow: none !important;
+  border-radius: 12px;
+}
+
+.vc-main {
+  width: 100%;
+  max-width: 1760px;
+  margin: 0 auto;
+  padding: 16px clamp(8px, 1.4vw, 24px) 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.vc-card {
+  background: var(--vc-superficie);
+  border: 1px solid var(--vc-linea);
+  border-radius: 12px;
+}
+
+.vc-card__title {
+  margin: 0 0 12px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.vc-label {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--vc-tenue);
+}
+
+.vc-seccion {
+  margin: 12px 0 -4px;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+/* Alertas activas */
+.vc-alertas {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vc-alerta {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid #f5c2c2;
+  border-left: 4px solid var(--vc-alarma);
+  background: #fef2f2;
+  color: #7f1d1d;
+}
+
+/* Indicadores */
+.vc-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.kpi {
+  padding: 14px 16px;
+  gap: 2px;
+}
+
+.kpi__valor {
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.kpi__valor small {
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--vc-tenue);
+}
+
+.kpi__detalle {
+  font-size: 0.8rem;
+  color: var(--vc-tenue);
+}
+
+.kpi__barra {
+  height: 6px;
+  margin: 6px 0 4px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--vc-linea);
+}
+
+.kpi__barra > div {
+  height: 100%;
+  background: var(--vc-agua);
+  transform-origin: left;
+  transition: transform 0.8s ease;
+}
+
+.kpi--alarma {
+  border-color: var(--vc-alarma);
+}
+
+.kpi--alarma .kpi__valor {
+  color: var(--vc-alarma);
+}
+
+.kpi--alarma .kpi__barra > div {
+  background: var(--vc-alarma);
+}
+
+/* Diagrama y comunicación */
+.vc-proceso {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+@media (min-width: 1400px) {
+  .vc-proceso {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}
+
+.vc-scada {
+  padding: 16px;
+}
+
+.comunicacion {
+  padding: 16px;
+}
+
+.comunicacion__lista {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comunicacion__lista li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--vc-linea);
+}
+
+.comunicacion__punto {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.comunicacion__punto--ok {
+  background: var(--vc-ok);
+}
+
+.comunicacion__punto--retrasado {
+  background: var(--vc-aviso);
+}
+
+.comunicacion__punto--sin_datos {
+  background: var(--vc-alarma);
+}
+
+.comunicacion__equipo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.comunicacion__equipo code {
+  font-size: 0.72rem;
+  color: var(--vc-tenue);
+}
+
+.comunicacion__estado {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 0.9rem;
+}
+
+.comunicacion__estado small {
+  color: var(--vc-tenue);
+}
+
+.comunicacion__nota {
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--vc-linea);
+  font-size: 0.8rem;
+  color: var(--vc-tenue);
+}
+
+/* Grilla de dos columnas: tableros y gráficos */
+.vc-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+@media (min-width: 992px) {
+  .vc-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+
+.vc-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 1760px;
+  margin: auto auto 0;
+  padding: 24px clamp(8px, 1.4vw, 24px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kpi__barra > div {
+    transition: none;
+  }
+}
+
+/* Grilla de tres columnas */
+.vc-grid-3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+@media (min-width: 992px) {
+  .vc-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1400px) {
+  .vc-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Gráficos */
+.grafico {
+  padding: 14px 16px 12px;
+}
+
+.grafico__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.grafico__titulo {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.grafico__subtitulo {
+  font-size: 0.78rem;
+  color: var(--vc-tenue);
+}
+
+.grafico__fecha {
+  width: 140px;
+}
+
+.grafico__lienzo {
+  position: relative;
+  height: 230px;
+}
+
+.grafico__overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.75);
+  font-size: 0.9rem;
+  color: var(--vc-tenue);
+}
+
+/* Logo del cliente (dibujo en una sola tinta) */
+.vc-logo {
+  display: block;
+  width: auto;
+}
+
+/* Estados de los tableros */
+.tablero {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--vc-linea);
+  font-size: 0.9rem;
+}
+
+.tablero__estado {
+  min-width: 104px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: #fff;
+  background: #6b7280;
+}
+
+.tablero__estado--ok {
+  background: var(--vc-ok-texto);
+}
+
+.tablero__estado--falla {
+  background: var(--vc-alarma);
+}
+
+/* Columna junto al diagrama */
+.vc-lateral {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  align-content: start;
+  gap: 12px;
+}
+
+@media (min-width: 1400px) {
+  .vc-lateral {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

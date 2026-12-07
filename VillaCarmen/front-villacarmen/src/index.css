@@ -32,9 +32,7 @@ body {
   margin-top: 10px;
   border: none;
   background: transparent;
-  transition:
-    color 0.25s ease,
-    transform 0.25s ease;
+  transition: color 0.25s ease, transform 0.25s ease;
 }
 
 .toggle-btn:hover {
@@ -48,10 +46,8 @@ body {
   overflow: hidden;
   opacity: 0;
   padding: 0;
-  transition:
-    max-height 0.35s cubic-bezier(0.33, 1, 0.68, 1),
-    opacity 0.35s ease,
-    padding 0.3s ease;
+  transition: max-height 0.35s cubic-bezier(0.33, 1, 0.68, 1),
+    opacity 0.35s ease, padding 0.3s ease;
   will-change: max-height, opacity;
 }
 

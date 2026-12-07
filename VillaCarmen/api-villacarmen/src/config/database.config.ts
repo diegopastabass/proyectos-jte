@@ -10,14 +10,22 @@ export class DatabaseConfig implements TypeOrmOptionsFactory {
     return {
       type: 'postgres',
       host: this.config.get<string>('DB_HOST'),
-      port: this.config.get<number>('DB_PORT'),
+      port: Number(this.config.get<string>('DB_PORT') ?? 5432),
       username: this.config.get<string>('DB_USER'),
-      password: this.config.get<string>('DB_PASS'),
+      // El .env de la API usa DB_PASS; el del monitor (carpeta superior), DB_PASSWORD.
+      password:
+        this.config.get<string>('DB_PASS') ??
+        this.config.get<string>('DB_PASSWORD'),
       database: this.config.get<string>('DB_NAME'),
-      autoLoadEntities: true,
+      // Sin entidades: el servicio consulta con SQL directo.
+      autoLoadEntities: false,
       synchronize: false,
       ssl: {
         rejectUnauthorized: false,
+      },
+      extra: {
+        max: 5,
+        statement_timeout: 30000,
       },
     };
   }

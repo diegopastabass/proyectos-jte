@@ -1,19 +1,16 @@
-import logoJte from "../assets/logoJte.png";
+import lgoJte from "../assets/logoJte.png";
+import logoCarmen from "../assets/logoCarmen.png";
+import "../villacarmen.css";
 
-const Loading = () => {
-  return (
-    <div className="d-flex flex-column justify-content-center align-items-center vh-100">
-      <div className="spinner-border text-primary" role="status">
-        <span className="visually-hidden">Cargando...</span>
-      </div>
-
-      <p className="mt-3 fs-5 fw-semibold">Cargando...</p>
-      <img className="mb-5" src={logoJte} alt="logo" width={45} height={30} />
-      <footer className="d-flex flex-wrap justify-content-between align-items-center py-3 px-4 border-top">
-        <p className="mb-0 text-body-secondary">&copy; 2025 JTE Analytics.</p>
-      </footer>
+const Loading = () => (
+  <div className="d-flex flex-column justify-content-center align-items-center gap-3 vh-100">
+    <img src={logoCarmen} alt="" height={160} className="vc-logo" />
+    <div className="spinner-border text-primary" role="status">
+      <span className="visually-hidden">Cargando...</span>
     </div>
-  );
-};
+    <p className="fs-5 fw-semibold mb-0">Cargando...</p>
+    <img src={lgoJte} alt="JTE Analytics" width={45} height={30} />
+  </div>
+);
 
 export default Loading;

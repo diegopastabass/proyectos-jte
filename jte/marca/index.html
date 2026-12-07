@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Marca JTE Analytics</title>
+    <link rel="icon" href="web/favicon.svg" type="image/svg+xml" />
+    <style>
+      @font-face { font-family: Manrope; src: url('fuentes/Manrope-Variable-latin.woff2') format('woff2'); font-weight: 200 800; }
+      @font-face { font-family: 'Geist Mono'; src: url('fuentes/GeistMono-400-latin.woff2') format('woff2'); font-weight: 400; }
+      @font-face { font-family: 'Geist Mono'; src: url('fuentes/GeistMono-500-latin.woff2') format('woff2'); font-weight: 500; }
+      :root { --verde: #008522; --verde-texto: #00691b; --tinta: #16201a; --papel: #f4f1ea; --linea: rgba(22, 32, 26, 0.12); --muted: #56615a; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--papel); color: var(--tinta); font: 400 16px/24px Manrope, system-ui, sans-serif; }
+      main { max-width: 1120px; margin: 0 auto; padding: 64px 24px 96px; }
+      h1 { font-size: 48px; line-height: 48px; font-weight: 600; letter-spacing: -0.02em; margin: 24px 0 8px; }
+      h2 { font-size: 24px; line-height: 32px; font-weight: 600; margin: 64px 0 8px; }
+      p { margin: 0; color: var(--muted); max-width: 680px; text-wrap: pretty; }
+      .mono { font: 500 12px/16px 'Geist Mono', monospace; letter-spacing: 0.04em; color: var(--muted); }
+      .grid { display: grid; gap: 16px; margin-top: 24px; }
+      .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+      .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .card { background: #fff; border: 1px solid var(--linea); border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+      .lienzo { display: grid; place-items: center; min-height: 180px; border-radius: 8px; padding: 24px; }
+      .lienzo img, .lienzo video { max-width: 100%; max-height: 140px; }
+      .sw { height: 96px; border-radius: 8px; border: 1px solid var(--linea); }
+      .t-papel { background: var(--papel); } .t-blanco { background: #fff; border: 1px solid var(--linea); }
+      .t-verde { background: var(--verde); } .t-tinta { background: var(--tinta); }
+      .titulo { font-weight: 600; color: var(--tinta); }
+      a { color: var(--verde-texto); }
+      .tipos div { font-size: 30px; line-height: 36px; font-weight: 600; color: var(--tinta); }
+      @media (max-width: 800px) { .g2, .g3, .g4 { grid-template-columns: minmax(0, 1fr); } h1 { font-size: 36px; line-height: 40px; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="animado/jte-ensamble.svg" alt="JTE Analytics" width="220" height="121" />
+      <h1>Marca JTE Analytics</h1>
+      <p>Recursos de marca listos para usar. La guía completa está en <a href="README.md">README.md</a>.</p>
+
+      <h2>Logo</h2>
+      <p>Maestro vectorial en 8 piezas, con nodos circulares exactos. Usa la versión blanca sobre verde o fondos oscuros.</p>
+      <div class="grid g4">
+        <div class="card"><div class="lienzo t-papel"><img src="logo/jte-logo.svg" alt="Logo a color" /></div><span class="mono">jte-logo.svg</span></div>
+        <div class="card"><div class="lienzo t-blanco"><img src="logo/jte-logo-black.svg" alt="Logo negro" /></div><span class="mono">jte-logo-black.svg</span></div>
+        <div class="card"><div class="lienzo t-verde"><img src="logo/jte-logo-white.svg" alt="Logo blanco sobre verde" /></div><span class="mono">jte-logo-white.svg</span></div>
+        <div class="card"><div class="lienzo t-tinta"><img src="logo/jte-logo-white.svg" alt="Logo blanco sobre tinta" /></div><span class="mono">jte-logo-white.svg</span></div>
+      </div>
+      <div class="grid g4">
+        <div class="card"><div class="lienzo t-papel"><img src="logo/jte-logo-app-icon.svg" alt="Ícono de app" style="max-height: 120px" /></div><span class="mono">jte-logo-app-icon.svg</span></div>
+        <div class="card"><div class="lienzo t-papel"><img src="logo/jte-j-chica.svg" alt="J para tamaños chicos" style="max-height: 110px" /></div><span class="mono">jte-j-chica.svg · menos de 24 px</span></div>
+        <div class="card"><div class="lienzo t-papel"><img src="web/favicon-32.png" alt="Favicon 32 px" width="32" height="32" /></div><span class="mono">favicon 32 px</span></div>
+        <div class="card"><div class="lienzo t-papel"><img src="web/icon-192.png" alt="Ícono 192 px" style="max-height: 96px; border-radius: 16px" /></div><span class="mono">icon-192.png</span></div>
+      </div>
+
+      <h2>Logo animado</h2>
+      <p>Un circuito que se arma y se energiza. Los SVG funcionan solos en una etiqueta img. Recarga la página para repetir las animaciones de una vez.</p>
+      <div class="grid g3">
+        <div class="card"><div class="lienzo t-papel"><img src="animado/jte-ensamble.svg" alt="Ensamble" /></div><span class="titulo">Ensamble</span><span class="mono">jte-ensamble.svg · una vez</span></div>
+        <div class="card"><div class="lienzo t-papel"><img src="animado/jte-pulso.svg" alt="Pulso" /></div><span class="titulo">Pulso</span><span class="mono">jte-pulso.svg · bucle</span></div>
+        <div class="card"><div class="lienzo t-papel"><img src="animado/jte-carga.svg" alt="Carga" /></div><span class="titulo">Carga</span><span class="mono">jte-carga.svg · bucle</span></div>
+        <div class="card"><div class="lienzo t-papel"><img src="animado/jte-trazo.svg" alt="Trazo" /></div><span class="titulo">Trazo</span><span class="mono">jte-trazo.svg · una vez</span></div>
+        <div class="card"><div class="lienzo t-verde"><img src="animado/jte-pulso-blanco.svg" alt="Pulso blanco" /></div><span class="titulo">Pulso sobre verde</span><span class="mono">jte-pulso-blanco.svg</span></div>
+        <div class="card"><div class="lienzo t-blanco"><video src="animado/lottie/jte-ensamble.mp4" autoplay muted loop playsinline></video></div><span class="titulo">Lottie, GIF y MP4</span><span class="mono">lottie/jte-ensamble.json · .gif · .mp4</span></div>
+      </div>
+
+      <h2>Color</h2>
+      <div class="grid g4">
+        <div class="card"><div class="sw" style="background:#008522"></div><span class="titulo">Verde JTE</span><span class="mono">#008522 · 0 133 34</span></div>
+        <div class="card"><div class="sw" style="background:#00691b"></div><span class="titulo">Verde texto</span><span class="mono">#00691B · texto chico</span></div>
+        <div class="card"><div class="sw" style="background:#16201a"></div><span class="titulo">Tinta</span><span class="mono">#16201A</span></div>
+        <div class="card"><div class="sw" style="background:#f4f1ea"></div><span class="titulo">Papel</span><span class="mono">#F4F1EA</span></div>
+        <div class="card"><div class="sw" style="background:#e2f1e5"></div><span class="titulo">Verde suave</span><span class="mono">#E2F1E5 · etiquetas</span></div>
+        <div class="card"><div class="sw" style="background:#ffffff"></div><span class="titulo">Blanco</span><span class="mono">#FFFFFF · superficies</span></div>
+        <div class="card"><div class="sw" style="background:#4fa3d9"></div><span class="titulo">Agua</span><span class="mono">#4FA3D9 · solo ilustración</span></div>
+        <div class="card"><div class="sw" style="background: linear-gradient(90deg, #22c55e 33%, #f59e0b 33% 66%, #dc2626 66%)"></div><span class="titulo">Estados</span><span class="mono">marcha · falla · alarma</span></div>
+      </div>
+
+      <h2>Tipografía</h2>
+      <div class="grid g2 tipos">
+        <div class="card"><div style="font-family: Manrope">Manrope</div><p>Títulos, texto e interfaz. Pesos de 400 a 600.</p></div>
+        <div class="card"><div style="font-family: 'Geist Mono'; font-weight: 500">Geist Mono 4,8 L/s</div><p>Solo cifras, etiquetas técnicas y coordenadas.</p></div>
+      </div>
+
+      <h2>Piezas gráficas</h2>
+      <p>Filosofía visual «Trazado vivo»: una red de pistas de circuito dibujada como levantamiento técnico, con un solo hilo azul que la recorre.</p>
+      <div class="grid g2">
+        <div class="card"><img src="piezas/og-image.png" alt="Imagen para compartir" style="width: 100%; border-radius: 8px" /><span class="mono">og-image.png · 1200 × 630</span></div>
+        <div class="card"><img src="piezas/afiche-trazado-vivo.png" alt="Afiche Trazado vivo" style="width: 100%; border-radius: 8px" /><span class="mono">afiche-trazado-vivo.pdf · A3</span></div>
+      </div>
+    </main>
+  </body>
+</html>

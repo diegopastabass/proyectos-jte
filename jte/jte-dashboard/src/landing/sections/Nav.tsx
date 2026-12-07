@@ -46,7 +46,7 @@ export default function Nav() {
       <header className="nav-shell">
         <nav className="nav" aria-label="Principal">
           <a href="#inicio" className="nav-logo" aria-label="JTE Analytics, ir al inicio">
-            <LogoJte alto={29} ensamble titulo="JTE Analytics" />
+            <LogoJte alto={29} ensamble pulso={6} retraso={1.6} titulo="JTE Analytics" />
           </a>
           <ul className="nav-links">
             {LINKS.map((l) => (

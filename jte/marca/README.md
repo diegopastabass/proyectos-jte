@@ -23,7 +23,7 @@ El logo es una palabra JTE cortada por canales finos, como las pistas de un circ
 | `logo/jte-logo-black.svg`, `jte-logo-white.svg` | Una tinta: negro para impresión, blanco sobre fondos oscuros o verdes |
 | `logo/jte-logo-mono-16201a.svg` | Una tinta en el color tinta de la marca |
 | `logo/jte-logo-square.svg`, `jte-logo-app-icon.svg` | Avatar y redes sociales; ícono de app (blanco sobre verde) |
-| `logo/jte-j-chica.svg` | Solo la J con su nodo, para tamaños menores a 24 px (favicon) |
+| `logo/jte-j-chica.svg` | Solo la J con su nodo. Alternativa opcional para tamaños muy chicos; el favicon usa el logo completo |
 | `logo/jte-logo-piezas.svg`, `piezas.json` | Las 8 piezas con nombre (`j-cuna`, `j-cuerpo`, `t-barra`, `t-franja`, `t-fuste`, `e-cuerpo`, `e-brazo-sup`, `e-brazo-medio`), para animar |
 
 **Construcción.** `viewBox` de 685 × 377 (el tamaño del PNG original). Los dos nodos son círculos de radio 19 con centros en (173,64; 317,85) y (413,56; 36,28).
@@ -32,7 +32,7 @@ El logo es una palabra JTE cortada por canales finos, como las pistas de un circ
 
 **Área de resguardo.** Deja libre alrededor del logo al menos el diámetro de un nodo (38 unidades, cerca del 10 % del alto del logo).
 
-**Tamaño mínimo.** Logo completo: 24 px de alto en pantalla y 10 mm impreso. Por debajo, usa `jte-j-chica.svg`, que funciona hasta 16 px.
+**Tamaño mínimo.** Logo completo: 24 px de alto en pantalla y 10 mm impreso. El favicon usa igual el logo completo, por decisión de marca.
 
 ### Usos incorrectos
 
@@ -78,17 +78,17 @@ La idea: **un circuito que se arma y se energiza**. Las piezas encajan con preci
 
 | Archivo (`animado/`) | Tipo | Cuándo usarlo |
 |----------------------|------|---------------|
-| `jte-ensamble.svg` / `-blanco` | Una vez, 1,5 s | Entrada del sitio, inicio de un video o una presentación |
-| `jte-pulso.svg` / `-blanco` | Bucle de 3,6 s | Pantallas en espera, firmas, pantallas en sala |
-| `jte-carga.svg` / `-blanco` | Bucle de 2,4 s | Estados de carga (ya se usa en la página 404) |
+| `jte-pulso.svg` / `-blanco` | Bucle de 3,6 s | **Logo animado principal.** Barra de navegación y pie de la landing, firmas, pantallas en espera |
+| `jte-carga.svg` / `-blanco` | Bucle de 2,4 s | **Estados de carga.** Precarga de la landing y del portal, página 404 |
+| `jte-ensamble.svg` / `-blanco` | Una vez, 1,5 s | Entrada: en la landing el logo se arma y luego pasa al pulso |
 | `jte-trazo.svg` | Una vez, 2,3 s | Cortinas y presentaciones técnicas |
 | `lottie/jte-ensamble.json`, `.gif`, `.mp4` | Una vez | Apps, redes sociales, video. El JSON funciona con lottie-web y en apps móviles |
 
-Los SVG animados funcionan solos en `<img>`, como fondo CSS o incrustados. Para regenerarlos: `python3 animado/generar.py`. La landing usa el mismo ensamble en su barra de navegación con el componente `LogoJte` (`jte-dashboard/src/landing/marca/`), y al pasar el cursor los nodos emiten un pulso.
+Los SVG animados funcionan solos en `<img>`, como fondo CSS o incrustados. Para regenerarlos: `python3 animado/generar.py`. En la landing, el componente `LogoJte` (`jte-dashboard/src/landing/marca/`) hace el ensamble al cargar y después el pulso en bucle (periodo de 6 s en la barra, para que no distraiga, y 3,6 s en el pie).
 
 ## 5. Web
 
-`web/` tiene el set completo: `favicon.ico` (16, 32 y 48 px), `favicon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `maskable-512.png` y `site.webmanifest`, más `head-snippet.html` con las etiquetas para el `<head>`. Hasta 48 px se usa la J sola; desde 180 px, el logo completo en blanco sobre verde. Ya están copiados en `jte-dashboard/public/`.
+`web/` tiene el set completo: `favicon.ico` (16, 32 y 48 px), `favicon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `maskable-512.png` y `site.webmanifest`, más `head-snippet.html` con las etiquetas para el `<head>`. El favicon es el logo completo en verde sobre transparente; desde 180 px, el logo completo en blanco sobre verde. Ya están copiados en `jte-dashboard/public/`.
 
 ## 6. Piezas gráficas
 
@@ -96,6 +96,7 @@ Siguen la filosofía [`piezas/filosofia-trazado-vivo.md`](piezas/filosofia-traza
 
 - `piezas/og-image.png`: 1200 × 630, la imagen que aparece al compartir la landing.
 - `piezas/afiche-trazado-vivo.pdf` y `.png`: afiche A3 vertical.
+- Fondo de la landing: la misma red, generada en el navegador (`jte-dashboard/src/landing/marca/red.ts` y `FondoTrazado.tsx`), muy tenue y densa en los márgenes; con mouse, un foco deja ver la red con más tinta.
 
 Se regeneran con `python3 piezas/generar_piezas.py` (necesita Chromium). La red es determinista: con la misma semilla sale igual.
 

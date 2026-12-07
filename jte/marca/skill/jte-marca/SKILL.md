@@ -10,7 +10,7 @@ Los archivos y la guía completa están en el repo, en `jte/marca/` (`README.md`
 ## Logo
 
 - Maestro: `jte/marca/logo/jte-logo.svg` (verde). Una tinta: `-black`, `-white`, `-mono-16201a`. Ícono de app: `jte-logo-app-icon.svg`.
-- Menos de 24 px de alto: `jte-j-chica.svg` (la J con su nodo).
+- Favicon: el logo completo (decisión de marca). `jte-j-chica.svg` existe como alternativa, pero no se usa.
 - Para animar: `logo/piezas.json` tiene las 8 piezas con nombre; los nodos son círculos de radio 19 en (173,64; 317,85) y (413,56; 36,28), `viewBox` 685 × 377.
 - Área de resguardo: un diámetro de nodo (cerca del 10 % del alto del logo).
 - Nunca cambiar el color, rellenar canales o nodos, agregar efectos, deformar ni separar piezas fuera de una animación.
@@ -37,9 +37,9 @@ Manrope para todo (pesos 400 a 600, sin itálicas). Geist Mono solo para cifras 
 
 - Idea: un circuito que se arma y se energiza. Precisión, sin rebotes.
 - Curva `cubic-bezier(0.22, 1, 0.36, 1)`; solo `transform` y `opacity`; respetar `prefers-reduced-motion`.
-- Logos animados en `jte/marca/animado/`: `jte-ensamble.svg` (entrada), `jte-pulso.svg` (bucle), `jte-carga.svg` (carga), `jte-trazo.svg` (cortina), versiones `-blanco` para fondos oscuros, y `lottie/jte-ensamble.json` con su GIF y MP4.
+- Logos animados en `jte/marca/animado/`. **Pulso** (`jte-pulso.svg`) es el logo animado preferido; **Carga** (`jte-carga.svg`) es el de los estados de carga. También hay `jte-ensamble.svg` (entrada), `jte-trazo.svg` (cortina), versiones `-blanco` para fondos oscuros, y `lottie/jte-ensamble.json` con su GIF y MP4.
 - En React (landing): componente `LogoJte` en `jte/jte-dashboard/src/landing/marca/`.
 
 ## Piezas gráficas
 
-Estética "Trazado vivo" (`jte/marca/piezas/filosofia-trazado-vivo.md`): red de pistas de circuito a 45°, nodos con hueco, papel plano, verde con poca tinta y un solo hilo azul agua. Generador: `jte/marca/piezas/generar_piezas.py`.
+Estética "Trazado vivo" (`jte/marca/piezas/filosofia-trazado-vivo.md`): red de pistas de circuito a 45°, nodos con hueco, papel plano, verde con poca tinta y un solo hilo azul agua. Generador: `jte/marca/piezas/generar_piezas.py`; en web, `jte-dashboard/src/landing/marca/red.ts` y `FondoTrazado.tsx` (fondo con foco que sigue al mouse).

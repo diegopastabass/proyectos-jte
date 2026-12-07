@@ -54,7 +54,8 @@ interface Cam {
 function camaras(W: number, H: number) {
   const desktop = W >= 960;
   const focus = desktop ? { x: W * 0.64, y: H * 0.55 } : { x: W * 0.5, y: H * 0.31 };
-  const sEscena = desktop ? Math.min((W * 0.5) / 470, (H * 0.72) / 420) : Math.min((W * 0.96) / 470, (H * 0.46) / 420);
+  // Tope de 1,7: en pantallas muy grandes las islas crecían hasta chocar con la tarjeta.
+  const sEscena = desktop ? Math.min(1.7, (W * 0.5) / 470, (H * 0.72) / 420) : Math.min((W * 0.96) / 470, (H * 0.46) / 420);
   const sGeneral = desktop
     ? Math.min((W * 0.62) / BBOX.w, (H * 0.8) / BBOX.h)
     : Math.max(0.2, Math.min((W * 0.98) / BBOX.w, (H * 0.5) / BBOX.h));

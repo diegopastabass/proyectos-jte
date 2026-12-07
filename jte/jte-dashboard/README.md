@@ -59,7 +59,9 @@ Los estanques del hero y de la tarjeta "Diagrama del proceso en vivo" usan los c
 
 ### Marca
 
-El logo de la barra y del pie es el componente `src/landing/marca/LogoJte.tsx` (SVG en línea con las 8 piezas del logo, ensamble al cargar y pulso en los nodos al pasar el cursor). Los recursos de marca, la guía, los favicons y la imagen OG salen de `jte/marca/` (ver su `README.md`); `public/` tiene una copia de los íconos web, `og-image.png` y `logo-jte-carga.svg` (usado en la 404).
+El logo de la barra y del pie es el componente `src/landing/marca/LogoJte.tsx` (SVG en línea con las 8 piezas del logo: ensamble al cargar y luego el pulso en bucle). Mientras carga el JavaScript se ve el logo "Carga" (precarga en `index.html` y `clientes/index.html`, visible solo si tarda más de 300 ms).
+
+El fondo de toda la página es la red "Trazado vivo" (`FondoTrazado.tsx` y `red.ts`): dos canvas dibujados una sola vez, densos en los márgenes y casi vacíos en la columna de contenido. Con mouse, un foco de 260 px de radio deja ver la red con más tinta; se mueve solo con `transform`, sin redibujar. Los recursos de marca, la guía, los favicons y la imagen OG salen de `jte/marca/` (ver su `README.md`); `public/` tiene una copia de los íconos web, `og-image.png` y `logo-jte-carga.svg` (usado en la 404).
 
 ### Sistema visual
 

@@ -1,7 +1,8 @@
 // Logo de JTE en SVG en línea, armado con las 8 piezas del circuito.
 // Fuente: jte/marca/logo/piezas.json (esta carpeta tiene una copia; si cambia el logo, cópiala de nuevo).
 // - ensamble: las piezas entran al montar, como en marca/animado/jte-ensamble.svg
-// - al pasar el cursor, los nodos emiten un pulso
+// - pulso: bucle de marca/animado/jte-pulso.svg (franja de luz y nodos que laten)
+// - sin pulso, los nodos laten al pasar el cursor
 import { useId, type CSSProperties } from 'react';
 import piezas from './piezas.json';
 
@@ -27,23 +28,35 @@ export const LOGO_D = ENTRADA.map(([n]) => piezas[n]).join(' ');
 interface Props {
   alto: number;
   ensamble?: boolean;
+  /** Bucle de pulso con este periodo en segundos (3,6 en el archivo de marca). */
+  pulso?: number;
+  /** Segundos antes del primer pulso (por ejemplo, para esperar al ensamble). */
+  retraso?: number;
   color?: string;
   titulo?: string;
   className?: string;
 }
 
-export default function LogoJte({ alto, ensamble = false, color = 'var(--brand)', titulo = 'JTE Analytics', className }: Props) {
+export default function LogoJte({
+  alto,
+  ensamble = false,
+  pulso,
+  retraso = 0,
+  color = 'var(--brand)',
+  titulo = 'JTE Analytics',
+  className,
+}: Props) {
   const ancho = Math.round((alto * 685) / 377);
   const clip = `forma-${useId().replace(/:/g, '')}`;
   return (
     <svg
-      className={`logo-jte${ensamble ? ' is-ensamble' : ''}${className ? ` ${className}` : ''}`}
+      className={`logo-jte${ensamble ? ' is-ensamble' : ''}${pulso ? ' is-pulso' : ''}${className ? ` ${className}` : ''}`}
       viewBox="0 0 685 377"
       width={ancho}
       height={alto}
       role="img"
       aria-label={titulo}
-      style={{ color }}
+      style={{ color, '--periodo': `${pulso ?? 3.6}s`, '--retraso': `${retraso}s` } as CSSProperties}
       overflow="visible"
     >
       {ENTRADA.map(([n, dx, dy], i) => (
@@ -59,14 +72,20 @@ export default function LogoJte({ alto, ensamble = false, color = 'var(--brand)'
           <path d={LOGO_D} />
         </clipPath>
       </defs>
-      {/* Pulso de los nodos: anillo claro que recorre el logo por dentro y núcleo que se enciende. */}
+      {/* Franja de luz y anillos van recortados a la forma del logo. El sesgo va en un grupo
+          aparte porque una animación CSS de transform pisa el atributo transform. */}
       <g clipPath={`url(#${clip})`}>
+        {pulso && (
+          <g transform="skewX(-20)">
+            <rect className="logo-franja" x={0} y={-60} width={120} height={500} />
+          </g>
+        )}
         {NODOS.map(([cx, cy], i) => (
-          <circle key={i} className="logo-anillo" cx={cx} cy={cy} r={19} style={{ animationDelay: `${i * 0.18}s` }} />
+          <circle key={i} className="logo-anillo" cx={cx} cy={cy} r={19} style={{ '--d': `${i * 0.18}s` } as CSSProperties} />
         ))}
       </g>
       {NODOS.map(([cx, cy], i) => (
-        <circle key={i} className="logo-nucleo" cx={cx} cy={cy} r={8} style={{ animationDelay: `${i * 0.18}s` }} />
+        <circle key={i} className="logo-nucleo" cx={cx} cy={cy} r={8} style={{ '--d': `${i * 0.18}s` } as CSSProperties} />
       ))}
     </svg>
   );

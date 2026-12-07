@@ -137,7 +137,7 @@ export function Footer() {
     <footer className="footer">
       <div className="container footer-grid">
         <div>
-          <LogoJte alto={35} className="footer-logo" />
+          <LogoJte alto={35} pulso={3.6} className="footer-logo" />
           <p className="caption-2 muted">Telemetría y software para agua, agro y gestión. Chile.</p>
         </div>
         <nav aria-label="Pie de página">

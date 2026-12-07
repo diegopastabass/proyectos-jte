@@ -26,9 +26,15 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Logo de JTE Analytics junto a una red de pistas de circuito" />
     <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      /* Precarga con el logo "Carga" (marca/animado/jte-carga.svg). React la reemplaza al montar. */
+      .precarga { position: fixed; inset: 0; display: grid; place-items: center; background: #f4f1ea; animation: precarga-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both; }
+      .precarga img { width: 128px; height: auto; }
+      @keyframes precarga-in { from { opacity: 0; } to { opacity: 1; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="precarga" role="status"><img src="/logo-jte-carga.svg" alt="Cargando JTE Analytics" width="128" height="70" /></div></div>
     <noscript>JTE Analytics: telemetría y software para agua, agro y gestión. Portal de clientes en /clientes/.</noscript>
     <script type="module" src="/src/landing/main.tsx"></script>
   </body>

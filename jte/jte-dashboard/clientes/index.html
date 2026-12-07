@@ -9,9 +9,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
     <title>Portal de clientes · JTE Analytics</title>
+    <style>
+      /* Precarga con el logo "Carga" (marca/animado/jte-carga.svg). React la reemplaza al montar. */
+      .precarga { position: fixed; inset: 0; display: grid; place-items: center; background: #f4f1ea; animation: precarga-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both; }
+      .precarga img { width: 128px; height: auto; }
+      @keyframes precarga-in { from { opacity: 0; } to { opacity: 1; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="precarga" role="status"><img src="/logo-jte-carga.svg" alt="Cargando JTE Analytics" width="128" height="70" /></div></div>
     <script type="module" src="/src/clientes/main.tsx"></script>
   </body>
 </html>

@@ -266,6 +266,38 @@ button {
   padding: var(--s-50) 0;
 }
 
+/* ---------- Fondo "Trazado vivo" (marca/FondoTrazado.tsx) ---------- */
+.fondo-trazado {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.fondo-trazado canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.fondo-foco {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  border-radius: var(--r-full);
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 0%, rgba(0, 0, 0, 0.55) 45%, transparent 100%);
+  mask-image: radial-gradient(circle closest-side, #000 0%, rgba(0, 0, 0, 0.55) 45%, transparent 100%);
+  opacity: 0;
+  transition: opacity 500ms var(--ease);
+  will-change: transform;
+}
+.fondo-foco canvas {
+  will-change: transform;
+}
+.fondo-foco.is-visible {
+  opacity: 1;
+}
+
 /* ---------- Logo animado (marca/animado) ---------- */
 .logo-jte {
   display: block;
@@ -287,13 +319,32 @@ button {
   transform: translate(var(--dx), var(--dy));
   animation: logo-entra 0.75s var(--ease) both;
 }
-a:hover > .logo-jte .logo-anillo,
-.logo-jte:hover .logo-anillo {
-  animation: logo-anillo 1.2s var(--ease) 1;
+a:hover > .logo-jte:not(.is-pulso) .logo-anillo,
+.logo-jte:not(.is-pulso):hover .logo-anillo {
+  animation: logo-anillo 1.2s var(--ease) var(--d, 0s) 1;
 }
-a:hover > .logo-jte .logo-nucleo,
-.logo-jte:hover .logo-nucleo {
-  animation: logo-nucleo 1.2s var(--ease) 1;
+a:hover > .logo-jte:not(.is-pulso) .logo-nucleo,
+.logo-jte:not(.is-pulso):hover .logo-nucleo {
+  animation: logo-nucleo 1.2s var(--ease) var(--d, 0s) 1;
+}
+/* Pulso (marca/animado/jte-pulso.svg): la franja cruza y, 1,4 s después, laten los nodos. */
+.logo-franja {
+  fill: #ffffff;
+  opacity: 0.45;
+  transform: translateX(-260px);
+}
+.logo-jte.is-pulso .logo-franja {
+  animation: logo-barre var(--periodo) var(--ease) var(--retraso) infinite;
+}
+.logo-jte.is-pulso .logo-anillo {
+  animation: logo-anillo var(--periodo) var(--ease) calc(var(--retraso) + 1.4s + var(--d, 0s)) infinite;
+}
+.logo-jte.is-pulso .logo-nucleo {
+  animation: logo-nucleo var(--periodo) var(--ease) calc(var(--retraso) + 1.4s + var(--d, 0s)) infinite;
+}
+@keyframes logo-barre {
+  0% { transform: translateX(-260px); }
+  55%, 100% { transform: translateX(860px); }
 }
 @keyframes logo-entra {
   to { opacity: 1; transform: translate(0, 0); }

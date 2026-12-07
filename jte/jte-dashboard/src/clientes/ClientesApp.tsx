@@ -1,12 +1,12 @@
 import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BsGridFill, BsListUl, BsSortAlphaDown, BsSortAlphaDownAlt, BsSearch, BsBoxArrowUpRight } from 'react-icons/bs';
-import clientsData from './data/clients.json';
-import { Client } from './types';
-import logoJte from './assets/logoJte.png';
-import './App.css';
+import clientsData from '../data/clients.json';
+import { Client } from '../types';
+import logoJte from '../assets/logoJte.png';
+import './ClientesApp.css';
 
-function App() {
+function ClientesApp() {
   const [clients] = useState<Client[]>(clientsData);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [searchTerm, setSearchTerm] = useState('');
@@ -49,6 +49,7 @@ function App() {
         <div className="col-md-5 mb-4 mb-md-0">
           <img src={logoJte} alt="Logo JTE" className="mb-2" style={{ maxHeight: '60px' }} />
           <p className="text-muted mb-0 fs-5">Gestión y Acceso de Clientes</p>
+          <a href="/" className="text-decoration-none text-muted small hover-primary">← Volver a jteanalytics.cl</a>
         </div>
         
         <div className="col-md-7">
@@ -163,4 +164,4 @@ function App() {
   );
 }
 
-export default App;
+export default ClientesApp;

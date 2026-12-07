@@ -1,13 +1,35 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/logoJte.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Portal JTE</title>
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>JTE Analytics · Monitoreo de pozos, estanques y tableros con alertas por WhatsApp</title>
+    <meta
+      name="description"
+      content="Telemetría para agua potable rural, pozos con reporte a la DGA, tableros eléctricos, riego y agro. Paneles web con alertas por WhatsApp, exportación a Excel y herramientas de gestión en terreno."
+    />
+    <meta name="theme-color" content="#F4F1EA" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_CL" />
+    <meta property="og:site_name" content="JTE Analytics" />
+    <meta property="og:title" content="JTE Analytics · Sepa qué pasa en sus pozos, estanques y bombas sin ir a terreno" />
+    <meta
+      property="og:description"
+      content="Paneles web con alertas por WhatsApp y reporte automático a la DGA para comités APR, agrícolas, viñas y empresas."
+    />
+    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Logo de JTE Analytics junto a una red de pistas de circuito" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <noscript>JTE Analytics: telemetría y software para agua, agro y gestión. Portal de clientes en /clientes/.</noscript>
+    <script type="module" src="/src/landing/main.tsx"></script>
   </body>
 </html>

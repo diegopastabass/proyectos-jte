@@ -1,5 +1,7 @@
 # Software, manuales, configuración y logs de Inventia (MT Data Provider):
 # son de terceros o tienen credenciales y datos de clientes. Nunca se versionan.
 INVENTIA/
+# uMTDP para Linux (binarios de Inventia que nos envió el desarrollador)
+uMTDP_Linux64_*/
 # Material de ingeniería inversa (pseudocódigo de binarios propietarios)
 re-work/

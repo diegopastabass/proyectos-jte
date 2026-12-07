@@ -62,7 +62,8 @@ pub struct DeviceState {
 }
 
 /// `true` si `id` repite una trama reciente: está entre el último id recibido
-/// y los 8 anteriores, con vuelta del contador (`FUN_0041c860` de MTDP).
+/// y los 8 anteriores, con vuelta del contador (`FUN_0041c860` de MTDP, y
+/// `test_repeated_id` de `mtlib.so` en el uMTDP de Linux, que tiene símbolos).
 pub fn is_duplicate(last: Option<u16>, id: u16) -> bool {
     last.is_some_and(|last| last.wrapping_sub(id) <= 8)
 }
@@ -169,5 +170,20 @@ mod tests {
         assert!(is_duplicate(Some(3), 65531));
         assert!(!is_duplicate(Some(3), 65530));
         assert!(!is_duplicate(Some(65535), 0));
+    }
+
+    /// `test_repeated_id(unsigned short, unsigned short*)` de `mtlib.so` 0.0.7,
+    /// traducida literalmente desde el pseudocódigo. `true` = repetida.
+    fn inventia(id: u16, last: u16) -> bool {
+        if last < 8 { id <= last || last.wrapping_sub(8) <= id } else { id <= last && id >= last - 8 }
+    }
+
+    #[test]
+    fn coincide_con_test_repeated_id_de_inventia() {
+        for last in [0u16, 1, 7, 8, 9, 100, 0x7FFF, 0xFFF7, 0xFFF8, 0xFFFE, 0xFFFF] {
+            for id in 0..=u16::MAX {
+                assert_eq!(is_duplicate(Some(last), id), inventia(id, last), "último {last}, id {id}");
+            }
+        }
     }
 }

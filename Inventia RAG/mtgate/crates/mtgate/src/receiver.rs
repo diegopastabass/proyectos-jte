@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use mt_config::model::AckPolicy;
-use mt_proto::{Frame, Kind, ZEvent};
+use mt_proto::{Frame, Kind, ZEvent, ZMessage};
 use serde_json::json;
 use tokio::net::UdpSocket;
 use tokio::sync::oneshot;
@@ -186,24 +186,36 @@ async fn ack(shared: &Shared, socket: &UdpSocket, frame: &Frame<'_>, peer: Socke
 /// de alta del panel.
 fn summarize(frame: &Frame<'_>, kind: Kind) -> Option<String> {
     let value = match kind {
-        Kind::Unsolicited(b'z') => {
-            let event = frame.rtu(true).and_then(|r| ZEvent::parse(&r)).ok()?;
-            json!({
-                "kind": "z",
-                "slave": event.slave,
-                "time": event.timestamp.to_string(),
-                "blocks": event.blocks.iter().map(|b| json!({
-                    "space": b.space.tag_prefix(),
-                    "address": b.address,
-                    "count": b.count,
-                })).collect::<Vec<_>>(),
-                "readings": event.readings().take(256).map(|r| json!([
-                    format!("{}{}", r.space.tag_prefix(), r.address),
-                    r.raw,
-                ])).collect::<Vec<_>>(),
-            })
-        }
+        Kind::Unsolicited(b'z') => match frame.rtu(true).and_then(|r| ZMessage::parse(&r)).ok()? {
+            ZMessage::Event(event) => describe("z", &event, None),
+            ZMessage::Logger(logger) => {
+                let last = logger.events().last()?;
+                describe("z-logger", &last, Some(logger.records.len()))
+            }
+        },
         other => json!({ "kind": format!("{other:?}") }),
     };
     Some(value.to_string())
+}
+
+/// Bloques y valores de un evento (o del último registro de un logger).
+fn describe(kind: &str, event: &ZEvent, records: Option<usize>) -> serde_json::Value {
+    let mut value = json!({
+        "kind": kind,
+        "slave": event.slave,
+        "time": event.timestamp.to_string(),
+        "blocks": event.blocks.iter().map(|b| json!({
+            "space": b.space.tag_prefix(),
+            "address": b.address,
+            "count": b.count,
+        })).collect::<Vec<_>>(),
+        "readings": event.readings().take(256).map(|r| json!([
+            format!("{}{}", r.space.tag_prefix(), r.address),
+            r.raw,
+        ])).collect::<Vec<_>>(),
+    });
+    if let Some(n) = records {
+        value["records"] = json!(n);
+    }
+    value
 }

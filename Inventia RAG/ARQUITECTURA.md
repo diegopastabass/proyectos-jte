@@ -175,7 +175,7 @@ El panel web con autenticación está diseñado en [ADMIN.md](ADMIN.md): estado,
 | 3b | Prueba MVP en un servidor Linux con IP elástica propia, equipos de prueba y base de prueba, con captura de tráfico ([PRUEBA_MVP.md](PRUEBA_MVP.md)) | 3 |
 | 4 | Plano de control: API, usuarios, sesiones, roles, auditoría, métricas y SSE ([ADMIN.md](ADMIN.md) §2–7) | 3 |
 | 5 | Panel web React por pantallas ([ADMIN.md](ADMIN.md) §5, §8) | 4 |
-| 6 | Logger `'y'`, `'C'` y lo que muestren las capturas | 0 |
+| 6 | ✅ Logger `'z'` (formato confirmado en `mt_opc` y uMTDP). Falta logger `'y'`, evento `'y'` 0/2, `'C'` y lo que muestren las capturas; los formatos están en PROTOCOLO.md §5.2–5.6 | 0 |
 | 7 | `mt-tools tee`, modo sombra y comparación diaria | 3 |
 | 8 | Docker, systemd, ruta en nginx; corte | 5, 7 |
 | 9 (opcional) | Escritura hacia equipos (`mt_write` → función 6/0x10 a la última IP:puerto conocida, esperando ACK y respuesta); sink MQTT; alertas | Decidir si hace falta |

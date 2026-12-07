@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use anyhow::Result;
 use mt_config::model::{MsgLog, Timestamp};
-use mt_proto::{Frame, Kind, ZEvent};
+use mt_proto::{Frame, Kind, ZEvent, ZMessage};
 use sqlx::{AssertSqlSafe, PgPool};
 use tokio::sync::watch;
 
@@ -161,30 +161,54 @@ pub fn decode(runtime: &Runtime, wal: &WalFrame) -> Decoded {
     };
     match frame.kind() {
         Kind::Unsolicited(b'z') => {
-            if matches!(device.device.msg_log, MsgLog::Off | MsgLog::Logger) {
-                return Decoded::Ignored("odbc_msg_log no guarda eventos de este equipo".into());
-            }
-            let event = match frame.rtu(true).and_then(|r| ZEvent::parse(&r)) {
-                Ok(e) => e,
-                Err(e) => return Decoded::Ignored(format!("evento 'z' inválido: {e}")),
+            let message = match frame.rtu(true).and_then(|r| ZMessage::parse(&r)) {
+                Ok(m) => m,
+                Err(e) => return Decoded::Ignored(format!("mensaje 'z' inválido: {e}")),
             };
-            let time = timestamp(runtime, device, &event, wal.received_at);
-            let table = device.device.read_table().to_owned();
-            Decoded::Rows(
-                device
-                    .tags
-                    .decode(&event)
-                    .into_iter()
-                    .filter(|s| s.item.store)
-                    .map(|s| Row { table: table.clone(), name: s.item.mt_name.clone(), value: s.text, time: time.clone() })
-                    .collect(),
-            )
+            match message {
+                ZMessage::Event(event) => {
+                    if matches!(device.device.msg_log, MsgLog::Off | MsgLog::Logger) {
+                        return Decoded::Ignored("odbc_msg_log no guarda eventos de este equipo".into());
+                    }
+                    let time = timestamp(runtime, device, &event, wal.received_at);
+                    Decoded::Rows(rows(device, device.device.read_table(), &event, &time))
+                }
+                // Cada registro lleva la hora en que el equipo lo guardó, también
+                // con `timestamp = "system"`: la hora de recepción no le
+                // corresponde (en mt_opc.exe, FUN_0041ef70 siempre usa la del registro).
+                ZMessage::Logger(logger) => {
+                    if matches!(device.device.msg_log, MsgLog::Off | MsgLog::Msg) {
+                        return Decoded::Ignored("odbc_msg_log no guarda loggers de este equipo".into());
+                    }
+                    let table = device.device.logger_table();
+                    Decoded::Rows(
+                        logger
+                            .events()
+                            .flat_map(|event| {
+                                let time = record_time(&event, wal.received_at);
+                                rows(device, table, &event, &time)
+                            })
+                            .collect(),
+                    )
+                }
+            }
         }
         Kind::Unsolicited(code) => {
             Decoded::Unsupported(format!("función {code:#04x} ('{}') aún no decodificada", code as char))
         }
         other => Decoded::Ignored(format!("{other:?} sin pedido pendiente")),
     }
+}
+
+/// Filas de los tags configurados (y guardados) que trae `event`.
+fn rows(device: &DeviceRuntime, table: &str, event: &ZEvent, time: &str) -> Vec<Row> {
+    device
+        .tags
+        .decode(event)
+        .into_iter()
+        .filter(|s| s.item.store)
+        .map(|s| Row { table: table.to_owned(), name: s.item.mt_name.clone(), value: s.text, time: time.to_owned() })
+        .collect()
 }
 
 /// Hora de los valores en el formato de MTDP (`YYYY-MM-DD HH:MM:SS.mmm`).
@@ -198,6 +222,16 @@ fn timestamp(runtime: &Runtime, device: &DeviceRuntime, event: &ZEvent, received
     if mode != Timestamp::System && event.timestamp.is_valid() {
         return event.timestamp.to_string();
     }
+    local_time(received_at)
+}
+
+/// Hora de un registro de logger: la del equipo si es válida y, si no, la de
+/// recepción.
+fn record_time(event: &ZEvent, received_at: i64) -> String {
+    if event.timestamp.is_valid() { event.timestamp.to_string() } else { local_time(received_at) }
+}
+
+fn local_time(received_at: i64) -> String {
     chrono::DateTime::from_timestamp_millis(received_at)
         .unwrap_or_default()
         .with_timezone(&chrono::Local)

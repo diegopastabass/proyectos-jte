@@ -21,7 +21,7 @@ pub mod time;
 pub mod value;
 
 pub use error::{Error, Result};
-pub use event::{Block, Reading, Space, ZEvent};
+pub use event::{Block, Reading, Space, ZEvent, ZLogger, ZMessage, ZRecord};
 pub use frame::{Frame, Kind};
 pub use header::{Address, HEADER_LEN, Header};
 pub use modbus::Rtu;

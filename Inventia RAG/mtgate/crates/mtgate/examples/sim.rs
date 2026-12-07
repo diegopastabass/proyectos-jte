@@ -2,10 +2,11 @@
 //! de cada equipo de un `devices.toml` y espera la confirmación.
 //!
 //! ```text
-//! cargo run -p mtgate --example sim -- 127.0.0.1:7110 devices.toml [--interval 5] [--count 0] [--only SSR_RANGUIL]
+//! cargo run -p mtgate --example sim -- 127.0.0.1:7110 devices.toml [--interval 5] [--count 0] [--only SSR_RANGUIL] [--logger 0]
 //! ```
 //!
-//! `--count 0` envía sin parar.
+//! `--count 0` envía sin parar. `--logger N` envía loggers `'z'` de N registros
+//! (uno por minuto hacia atrás) en lugar de eventos.
 
 use std::net::{SocketAddr, UdpSocket};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -14,7 +15,7 @@ use anyhow::{Context, Result};
 use chrono::{Datelike, Timelike};
 use mt_config::Config;
 use mt_config::model::{FormatName, SpaceName};
-use mt_proto::{Address, Block, Frame, Header, Kind, PackedTime, Rtu, Space, ZEvent};
+use mt_proto::{Address, Block, Frame, Header, Kind, PackedTime, Rtu, Space, ZEvent, ZLogger, ZRecord};
 
 fn main() -> Result<()> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
@@ -26,6 +27,7 @@ fn main() -> Result<()> {
     let interval: u64 = opt("--interval").map_or(Ok(5), |v| v.parse())?;
     let count: u64 = opt("--count").map_or(Ok(0), |v| v.parse())?;
     let only = opt("--only");
+    let logger: u8 = opt("--logger").map_or(Ok(0), |v| v.parse())?;
     let target: SocketAddr = args.first().context("falta la dirección destino")?.parse()?;
     let toml = std::fs::read_to_string(args.get(1).context("falta devices.toml")?)?;
     let config = Config::from_toml(&toml)?;
@@ -41,12 +43,23 @@ fn main() -> Result<()> {
     loop {
         round += 1;
         for (device, frame_id) in devices.iter().zip(frame_ids.iter_mut()) {
-            let event = random_event(device, &mut rng);
+            let event = random_event(device, &mut rng, 0);
             if event.blocks.is_empty() {
                 continue;
             }
             *frame_id = frame_id.wrapping_add(1);
-            let data = event.encode_data();
+            let data = if logger == 0 {
+                event.encode_data()
+            } else {
+                let records = (0..logger)
+                    .rev()
+                    .map(|ago| {
+                        let e = random_event(device, &mut rng, i64::from(ago));
+                        ZRecord { timestamp: e.timestamp, values: e.values }
+                    })
+                    .collect();
+                ZLogger { slave: event.slave, blocks: event.blocks.clone(), records }.encode_data()
+            };
             let body = Rtu { slave: Some(event.slave), function: b'z', data: &data }.encode();
             let header = Header {
                 receiver: match target.ip() {
@@ -64,10 +77,11 @@ fn main() -> Result<()> {
             socket.send_to(&bytes, target)?;
             let acked = wait_ack(&socket, *frame_id);
             println!(
-                "{:<28} id {:#06x} {:>3} registros  {}",
+                "{:<28} id {:#06x} {:>3} registros{}  {}",
                 device.name,
                 frame_id,
                 event.values.len(),
+                if logger == 0 { String::new() } else { format!(" x {logger} (logger)") },
                 if acked { "confirmada" } else { "SIN CONFIRMACIÓN" }
             );
         }
@@ -91,8 +105,9 @@ fn wait_ack(socket: &UdpSocket, frame_id: u16) -> bool {
     false
 }
 
-/// Un bloque del evento por cada bloque configurado, con valores verosímiles.
-fn random_event(device: &mt_config::Device, rng: &mut Rng) -> ZEvent {
+/// Un bloque del evento por cada bloque configurado, con valores verosímiles,
+/// fechado `minutes_ago` minutos antes de ahora.
+fn random_event(device: &mt_config::Device, rng: &mut Rng, minutes_ago: i64) -> ZEvent {
     let mut blocks = Vec::new();
     let mut values = Vec::new();
     for b in device.blocks.iter().filter(|b| b.enabled) {
@@ -119,7 +134,7 @@ fn random_event(device: &mt_config::Device, rng: &mut Rng) -> ZEvent {
         }
         values.resize(blocks.iter().map(|b| b.count as usize).sum(), 0);
     }
-    let now = chrono::Local::now();
+    let now = chrono::Local::now() - chrono::Duration::minutes(minutes_ago);
     ZEvent {
         slave: device.blocks.first().map_or(1, |b| b.slave_id),
         timestamp: PackedTime {

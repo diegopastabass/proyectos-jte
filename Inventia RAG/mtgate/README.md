@@ -6,12 +6,12 @@ Receptor propio para los equipos MT de Inventia, pensado para reemplazar a MT Da
 
 | Crate | Estado |
 |---|---|
-| `mt-proto` | Cabecera, CRC, confirmaciones, Modbus RTU, evento `'z'`, timestamp empaquetado y formatos de valor. Sin dependencias y sin `unsafe` |
+| `mt-proto` | Cabecera, CRC, confirmaciones, Modbus RTU, evento y logger `'z'`, timestamp empaquetado y formatos de valor. Sin dependencias y sin `unsafe` |
 | `mt-config` | Modelo `devices.toml`, importador de `sample.xml` + `mt_aliases`, expansión de tags y conversión de eventos a valores. CLI `mtcfg` |
 | `mtgate` | Núcleo del servicio:<br>- receptor UDP con descarte de duplicados<br>- WAL en `mtgate.db` y confirmación después de guardar<br>- escritura en PostgreSQL con reintentos y aislamiento de tramas que fallan<br>- versiones de configuración aplicadas en caliente<br>- pausa de recepción y de escritura<br>- equipos detectados<br>- CLI y simulador de equipos |
 | `mt-tools` (`decode/replay/diff/tee`) y panel web | Pendientes (ver `../ARQUITECTURA.md` §10 y `../ADMIN.md`) |
 
-`mt-proto` está verificado contra `virtual_mt_3.exe`, el simulador oficial, bajo Wine. El evento `'z'` sale del pseudocódigo y queda por confirmar con capturas reales.
+`mt-proto` está verificado contra `virtual_mt_3.exe`, el simulador oficial, bajo Wine. El evento y el logger `'z'` salen del pseudocódigo de dos programas de Inventia (`mt_opc.exe` y uMTDP para Linux, que coinciden) y quedan por confirmar con capturas reales. Los loggers van a `logger_table`, cada registro con su propia hora.
 
 `mt-config` genera, a partir de la configuración de producción, los mismos 375 tags que MTDP registró en `mt_items.log`.
 
@@ -26,6 +26,15 @@ Receptor propio para los equipos MT de Inventia, pensado para reemplazar a MT Da
 | `mtgate.env.example` | Variables del servicio |
 | `mtgate.service` | Instalación sin Docker, con systemd |
 | `mtgate-capture.service` | Captura continua de UDP 7110 |
+| `deploy.sh` + `remote-install.sh` | Despliegue sin Docker por SSH: compila aquí, sube el binario, instala el servicio, guarda la versión anterior y publica `devices.toml` si se indica |
+
+Despliegue en un servidor (por ejemplo, el de pruebas `aws-linux02`). `devices.toml` se genera antes con `mtcfg import` y nunca se sube `sample.xml`:
+
+```bash
+deploy/deploy.sh aws-linux02 devices.toml
+```
+
+En el servidor, `mtg <comando>` ejecuta `mtgate <comando>` con el usuario del servicio (`mtg wal stats`, `mtg discovered`…).
 
 La guía paso a paso está en [../PRUEBA_MVP.md](../PRUEBA_MVP.md).
 
@@ -67,7 +76,7 @@ En el directorio de datos quedan `mtgate.db` (configuración versionada, WAL y e
 cargo run -p mtgate --example sim -- 127.0.0.1:7110 /var/lib/mtgate/devices.toml --interval 5
 ```
 
-Envía eventos `'z'` con valores al azar para todos los bloques de cada equipo y muestra si llegó la confirmación. Con la configuración de producción, 35 equipos generan los 375 tags.
+Envía eventos `'z'` con valores al azar para todos los bloques de cada equipo y muestra si llegó la confirmación. Con la configuración de producción, 35 equipos generan los 375 tags. Con `--logger N` envía loggers `'z'` de N registros, uno por minuto hacia atrás.
 
 ### Pruebas con PostgreSQL
 

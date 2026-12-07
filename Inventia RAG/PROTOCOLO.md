@@ -1,11 +1,12 @@
 # Protocolo MT de Inventia (UDP 7110)
 
-Reconstruido el 2026-11-19 con REA + Ghidra 12.2 a partir de `mt_opc.exe` 3.3.8, `virtual_mt_3.exe` y `mtlib5.dll`. El pseudocódigo está en `re-work/` (excluido de git).
+Reconstruido el 2026-11-19 con REA + Ghidra 12.2 a partir de `mt_opc.exe` 3.3.8, `virtual_mt_3.exe` y `mtlib5.dll`. El 2026-12-04 se contrastó con **uMTDP 0.0.7 para Linux** (Inventia, 2012), un receptor mínimo que escribe CSV, y con su `mtlib.so`, que conserva los nombres de las funciones. El pseudocódigo de todo está en `re-work/` (excluido de git). La comparación completa con mtgate está en [COMPARACION_UMTDP.md](COMPARACION_UMTDP.md).
 
 Cada afirmación lleva su nivel de evidencia:
 
 - **[E] Ejecutado.** Se probó enviando tramas a `virtual_mt_3.exe` bajo Wine. El script es `tools/mtproto_probe.py`.
 - **[D] Decompilado.** Se leyó en el pseudocódigo de Ghidra con una sola interpretación razonable.
+- **[D2] Decompilado en dos programas.** Se leyó igual en `mt_opc.exe` y en uMTDP/`mtlib.so`, que se compilaron por separado (Windows y Linux).
 - **[I] Inferido.** Es probable, pero hay que confirmarlo con capturas reales.
 
 ## 1. Transporte
@@ -24,7 +25,7 @@ Cada afirmación lleva su nivel de evidencia:
 | 10 | 1 | modo A | Se repite en la respuesta [E] |
 | 11 | 1 | modo B | `0` = Modbus con id de esclavo en el byte 16 [E]. `1` = sin id de esclavo y sin confirmación [D] |
 | 12 | 2 | largo | Bytes después de la cabecera (contenido + CRC Modbus), big-endian. `0` en las confirmaciones [E] |
-| 14 | 2 | CRC cabecera | CRC16/Modbus de los bytes 0–13, con **valor inicial = id de trama** (no 0xFFFF). Se guarda big-endian [E] |
+| 14 | 2 | CRC cabecera | CRC16/Modbus de los bytes 0–13, con **valor inicial = id de trama** (no 0xFFFF). Se guarda big-endian [E] (`hdr_check` en `mtlib.so`) |
 
 Los bytes 10–11 leídos como uint16 BE (`modo`) toman estos valores en `mt_opc`: `0` (Modbus), `8` (Modbus cifrado, opción `secure` con llave USB; no lo usamos), `0xFF` (texto o login proxy en modo `dynamic_by_ip`) y `1` (sin confirmación). [D]
 
@@ -49,6 +50,8 @@ Mide 16 bytes y es solo cabecera. Se arma a partir de la trama recibida: [E]
 - `mt_opc` confirma toda trama válida que no sea de modo 1, **también los duplicados**, que se confirman pero no se guardan. [D]
 - `mt_opc` confirma después de procesar la trama, pero **con `odbc_error="ignore_all"` (el valor por defecto) confirma aunque el insert en la base falle**. Así se pierden datos: `odbc_lost.log`. [D]
 - Una trama de 16 bytes recibida por el servidor es la confirmación de un pedido suyo. [D]
+- **uMTDP hace distinto:** confirma **solo después de escribir el CSV**, y no confirma los tipos de trama que no sabe decodificar, de modo que el equipo los reintenta. No descarta duplicados. Su confirmación lleva el byte 10 en 0 y el byte 11 en 1 solo si la trama era de modo 1 (`hdr_make`). [D]
+- La ventana de duplicados de 8 ids está en `mtlib.so` como `test_repeated_id`; la de mtgate es equivalente (hay una prueba que lo verifica con los 65.536 ids). [D2]
 
 ## 4. Contenido: Modbus RTU
 
@@ -81,15 +84,16 @@ El despacho está en `FUN_00426840`. El byte 17 trae la función y los bytes 18�
 
 | Byte 17 | 18 | 19 | Tipo | Decodificador |
 |---|---|---|---|---|
-| `'z'` 0x7A | 0 | 0 | **Evento con registros actuales** (`msg`) | `FUN_00422230` |
-| `'z'` | otro | | Logger | `FUN_0041ef70` |
-| `'y'` 0x79 | 0 | 0 | Logger con período fijo (`log`); tipo 5 → `FUN_004201c0` | `FUN_00420b70` |
-| `'y'` | 0 | 2 | Evento (`msg`) | `FUN_00425840` |
-| `'C'` 0x43 | | | Evento (`msg`) | `FUN_004249e0` |
+| `'z'` 0x7A | 0 | 0 | **Evento con registros actuales** (`msg`) [D2] | `FUN_00422230` |
+| `'z'` | 0 | K ≠ 0 | **Logger con K registros** (§5.4) [D2] | `FUN_0041ef70` |
+| `'z'` | ≠ 0 | | Se ignora [D2] | |
+| `'y'` 0x79 | 0 | 0 | Logger con período fijo (§5.2); si el primer bloque es de tipo 5, logger de MT-7x3 | `FUN_00420b70`, `FUN_004201c0` |
+| `'y'` | 0 | 2 | Evento con bloques de largo variable (§5.5) | `FUN_00425840` |
+| `'C'` 0x43 | | | Evento de formato fijo (§5.6). uMTDP exige 0x10 en el byte 18 | `FUN_004249e0` |
 | `'P'` 0x50 | | | Por determinar | `FUN_0041e940` |
 | 0xF1 0x11 en bytes 16–17, trama de 18 bytes | | | Trama especial: no se valida CRC Modbus ni se guarda (¿*keepalive* o notificación del spooler?) | `FUN_0041c830` |
 
-### 5.1 Evento `'z'` (el más probable en nuestros MT-101) [D]
+### 5.1 Evento `'z'` (el más probable en nuestros MT-101) [D2]
 
 ```
 16      esclavo (≠0 → el tag usa el nombre del esclavo: "SSR_RANGUIL--slave")
@@ -112,19 +116,29 @@ fin     CRC16 Modbus (LE)
 - Sufijos de tag por formato en `mt_opc.exe`: `REG`/`AI` (int2), `L` (long4), `F` (float4), `B` (bool, `AIB17:1`) [D]. También `W` y `R`, que por cómo se agrupan serían long8 y float8 [I].
 - Con `timestamp="data"` la hora sale de la trama; con `system`, del reloj del servidor. [D]
 
-### 5.2 Logger `'y'` 0/0 [D]
+### 5.2 Logger `'y'` 0/0 [D2]
+
+Offsets desde el inicio del datagrama.
 
 ```
-22-26   fecha base: año-2000, mes, día, hora, minuto (1 byte cada uno; año-2000 < 38)
+22-27   fecha base: año-2000, mes, día, hora, minuto, segundo (1 byte cada uno)
 28      N-1
-29..    N descriptores de 5 bytes: tipo (1/2 = binarios BI/BO, 3/4 = registros), dirección (BE), cantidad (BE)
-+0      período (2 bytes, 14 bits útiles)
-+2..    registros: contador de 4 bytes BE × período / 10 = segundos desde la fecha base (resto = décimas), seguidos de los valores
+29..    N descriptores de 5 bytes: tipo, dirección (BE), cantidad MENOS UNO (BE)
+          tipo 1 = BO, 2 = BI (bits), 3 = REG, 4 = AI (registros de 2 bytes BE)
++0      período (2 bytes BE, 14 bits útiles), en décimas de segundo
++2..    registros hasta el final de la trama, cada uno con:
+          contador (4 bytes BE): hora = base + contador × período / 10 s; el resto son décimas
+          valores de los bloques en orden
 ```
+
+- Si `año-2000 > 37`, el reloj del equipo no está configurado: uMTDP escribe `Set date and time in MT!`, descarta los datos y **confirma igual**. `mt_opc` hace la misma comprobación. [D2]
+- uMTDP interpreta la fecha base con `mktime` (hora local) y la vuelve a texto con `gmtime` (UTC): si el servidor no está en UTC, corre las horas. mtgate debe sumar el desplazamiento sobre la fecha tal cual, sin pasar por zonas horarias.
+- Cómo avanzan los bloques de bits dentro de un registro no queda claro en el pseudocódigo de uMTDP. Confirmar con una captura antes de implementarlos.
+- **MT-7x3** (primer bloque de tipo 5): registros fijos de 10 bytes: contador (4), BI8–BI15 (1 byte), BO0–BO7 (1 byte), AI4 y AI5 (2 bytes BE cada uno). No aplica a nuestros MT-101 y MT-151.
 
 Va a la tabla `mt_logger`, o a `odbc_logger_table` si está definida. **Hay que confirmarlo con capturas** antes de implementarlo.
 
-### 5.3 Timestamp empaquetado (6 bytes `b0..b5`) [D]
+### 5.3 Timestamp empaquetado (6 bytes `b0..b5`) [D2]
 
 ```
 año      = (b4 >> 1) + 2000
@@ -135,6 +149,60 @@ minuto   = (b2 & 7) << 3 | b3 >> 5
 segundo  = (b3 & 0x1F) * 2 + (b0 >> 7)
 ms       = (((b0 & 0x7F) << 8 | b1) * 1000) >> 15
 ```
+
+### 5.4 Logger `'z'` [D2] — implementado en mtgate
+
+Mismo formato que el evento `'z'` (§5.1), pero el byte 19 trae la cantidad de registros `K` y después de los descriptores vienen `K` registros, **cada uno con su propio timestamp empaquetado** seguido de los valores de todos los bloques:
+
+```
+16      esclavo
+17      'z'
+18      00
+19      K (cantidad de registros)
+20      N-1
+21..    N descriptores de 5 bytes (como en §5.1)
+luego   K × [timestamp empaquetado (6) + valores (2 bytes BE por registro)]
+fin     CRC16 Modbus (LE)
+```
+
+- `mt_opc` decodifica cada registro con las mismas reglas de tags y formatos que el evento y lo escribe en `odbc_logger_table` (o `mt_logger`), siempre con la hora del registro. [D]
+- mtgate lo guarda solo si `odbc_msg_log` es `true` o `logger` (los 35 equipos actuales tienen `true`). Las tramas de logger que llegaron antes de este cambio están en el WAL como `unsupported`: se recuperan con `mtgate wal requeue-unsupported`.
+
+### 5.5 Evento `'y'` 0/2 [D]
+
+```
+22-27   fecha: año-2000, mes, día, hora, minuto, segundo (sin milisegundos)
+28      N-1 (0xFF: uMTDP no lo procesa ni lo confirma)
+29..    N bloques de largo variable:
+          tipo (1), dirección (2, BE), cantidad MENOS UNO (2, BE), datos:
+          tipo 1 = BO, 2 = BI: (cantidad-1)/8 + 1 bytes, bits desde el menos significativo
+          tipo 3 = REG, 4 = AI: cantidad × 2 bytes BE
+```
+
+uMTDP agrega encima un "logger programable" del MT-101: si el equipo está en `msg_logger.cfg`, el evento trae un solo bloque REG y su dirección es mayor o igual que la configurada, los registros se leen como filas de 12 bytes de fecha (segundo, minuto, hora, día, mes y año como registros de 16 bits; año 0 = fila vacía) seguidas de valores `RES` (1 registro), `RESL` (2) o `RESF` (float de 2). **En la versión 0.0.7 esta función no se activa nunca**: la lista que lee de `msg_logger.cfg` no se guarda en la variable global que se consulta después.
+
+### 5.6 Evento `'C'` [D]
+
+Formato fijo de equipos chicos (MT-0xx/MT-7xx). uMTDP solo lo atiende con 0x10 en el byte 18:
+
+```
+20-25   fecha: año-2000, mes, día, hora, minuto, segundo
+27      BI8–BI15        28  BI0–BI7        30  BO0–BO7
+31-32   AI4 (BE)        33-34  AI5 (BE)
+27-34   también se publican como REG996–REG999 (2 bytes BE cada uno)
+```
+
+### 5.7 Tags derivados de uMTDP para el MT-101 [D]
+
+Además de `REG<n>` y `AI<n>`, uMTDP publica valores de 32 bits armados con el registro anterior (el primero es la parte baja, como `dreg_order = "lo_hi"`):
+
+| Tag | Registros |
+|---|---|
+| `CNT1` … `CNT8` | `REG3:REG2` … `REG17:REG16` (contadores) |
+| `LAT` | `AI29:AI28` |
+| `LON` | `AI31:AI30` |
+
+`mt_opc` no los genera por su cuenta: en nuestra configuración salen de los bloques `long4` y de `mt_aliases`. Sirven como valor sugerido al dar de alta un equipo en el panel.
 
 ## 6. Estado por equipo que mantiene `mt_opc`
 
@@ -158,8 +226,8 @@ Aparecen en las cadenas de `mt_opc.exe`:
 
 ## 9. Pendiente de confirmar con tráfico real
 
-1. Qué funciones envían de verdad nuestros equipos (`'z'`, `'y'` 0/2, `'C'`) y con qué bloques.
-2. El formato exacto del logger y de la trama `F1 11`.
+1. Qué funciones envían de verdad nuestros equipos (`'z'` evento y logger, `'y'` 0/2, `'C'`) y con qué bloques.
+2. El formato del logger `'y'` con bloques de bits, y el de la trama `F1 11`.
 3. Si el receptor que ponen los equipos en modo dinámico es `255.255.255.255` (proxy por defecto según el manual) o la IP del servidor.
 4. El formateo exacto de los valores que escribe `mt_opc` (`2.950618` → `%f`; enteros sin decimales; `mt_quality = '1'`) y su orden de inserción.
 

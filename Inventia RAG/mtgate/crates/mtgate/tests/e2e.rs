@@ -313,7 +313,7 @@ async fn escribe_en_postgres_y_aisla_errores() {
     })
     .await;
 
-    let rows = sqlx::query("SELECT mt_name, mt_value, mt_time::text, mt_quality FROM ssr_ranguil ORDER BY mt_name")
+    let rows = sqlx::query("SELECT mt_name, mt_value, mt_time::text, mt_quality FROM ssr_ranguil ORDER BY mt_name COLLATE \"C\"")
         .fetch_all(&pg)
         .await
         .unwrap();

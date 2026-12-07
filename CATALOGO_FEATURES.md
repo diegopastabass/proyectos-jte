@@ -1,6 +1,6 @@
 # Catálogo de features para dashboards de monitoreo
 
-Versión: 2026-12-01 (Hornillas modernizado con la plantilla §10: SCADA CSS, F1, horas en Chile, consumo diario por incrementos y nuevo hallazgo 13.1 #6b sobre la caché diaria en UTC; anterior 2026-11-28, F3 v1.2.0) · Referencias: Viña Montes (`Montes/`), Undurraga (`Undurraga/`), SSR Las Balsas (`Balsas/`), Cumpeo (`Cumpeo/`) y Conciliación Bancaria (`ConciliacionBancaria/`).
+Versión: 2026-12-07 (Villa Carmen modernizado como Carmen: SCADA CSS con caudalímetro, F1, horas en Chile, totalizador y horómetro diarios por incrementos **manteniendo** la caché `*_daily_metrics` con la regla 12 y migración para vaciar la caché vieja; nuevo error en §3.4: hora de salida en la zona de Node. Anterior 2026-12-07, F3 v1.4.0: fuente MySQL para sitios sin API, Guindo entra al monitor unificado. Anterior 2026-12-04, Carmen modernizado: SCADA CSS con bomba de superficie `BoosterPump`, F1, horas en Chile, horómetro diario desde contador acumulado; nuevo error en §3.4: `setDate` sobre fechas UTC. Anterior 2026-12-01, Hornillas modernizado con la plantilla §10: SCADA CSS, F1, horas en Chile, consumo diario por incrementos y nuevo hallazgo 13.1 #6b sobre la caché diaria en UTC; anterior 2026-11-28, F3 v1.2.0) · Referencias: Viña Montes (`Montes/`), Undurraga (`Undurraga/`), SSR Las Balsas (`Balsas/`), Cumpeo (`Cumpeo/`) y Conciliación Bancaria (`ConciliacionBancaria/`).
 
 Este documento describe features ya implementadas y probadas que se pueden llevar a otros clientes, y las convenciones que mantienen el repo coherente. Está escrito para que una persona o un LLM pueda:
 
@@ -133,7 +133,7 @@ Aplican a cualquier feature. Cada una salió de un problema real.
 1. **El endpoint de ingesta no se toca.** Si los datos llegan por `POST` desde terreno, su ruta, cuerpo, validación, respuestas y errores se mantienen idénticos: cambiar el emisor es caro. Lo interno se puede mejorar (Undurraga guarda ahora la hora de llegada) sin cambiar el contrato.
 2. **No inventes relaciones entre equipos.** No agregues proporciones ni comparaciones ("Riles / General", "Piscina / Pozos") sin confirmarlas. En Montes, Riles y General son sistemas independientes y la tarjeta de proporción hubo que quitarla.
 3. **Confirma las unidades con el cliente.** Montes mostraba m³/h en el dashboard y L/s en el Excel. Hay niveles en cm, presiones en décimas de bar y horómetros en minutos.
-4. **Todo en hora de Chile.** Nunca uses `toISOString().split("T")[0]` para obtener "el día": entre las 21:00 y las 23:59 devuelve el día siguiente. Usa `Intl.DateTimeFormat(..., { timeZone: "America/Santiago" })` (ver `Montes/dashboard-montes/src/lib/fechas.ts`).
+4. **Todo en hora de Chile.** Nunca uses `toISOString().split("T")[0]` para obtener "el día": entre las 21:00 y las 23:59 devuelve el día siguiente. Usa `Intl.DateTimeFormat(..., { timeZone: "America/Santiago" })` (ver `Montes/dashboard-montes/src/lib/fechas.ts`). Tampoco mezcles `new Date("AAAA-MM-DD")` (UTC) con `setDate` (hora local): en un servidor en Chile, el cambio de horario de septiembre repite un día, pierde otro y un rango que termina ese día lo excluye (estaba en Carmen; revisar `normalizeDateRange` y `calculateAndCacheDaily` en los SSR antiguos). Al leer `timestamp` sin zona, node-pg crea el `Date` con la zona del proceso Node: `row.mt_time_2.toISOString()` solo es correcto si el servidor está en hora de Chile. Convierte en SQL (`mt_time_2::TIMESTAMP AT TIME ZONE 'America/Santiago'`) y calcula "hoy" en la BD (`(now() AT TIME ZONE 'America/Santiago')::DATE`), como Carmen y Villa Carmen.
 5. **Revisa los datos antes de calcular.** Consultas útiles: tipos de columnas, zona horaria de la BD, índices, filas con la misma hora, bajadas de totalizadores, valores no numéricos. Ver §0 de `Montes/PLAN_MEJORAS.md` y §0 de `Undurraga/PLAN_MEJORAS.md`.
 6. **Despliegue:**
    - el orden es BD (migraciones) → API → dashboard;
@@ -145,7 +145,7 @@ Aplican a cualquier feature. Cada una salió de un problema real.
 9. **Al copiar de otro cliente, busca su nombre.** Casi todos los dashboards nacieron copiando otro, y quedaron URLs, claves y textos del original: hoy hay exportadores que consultan la API de otro cliente y un reporte DGA que envía datos de otro pozo (§13). Después de copiar, ejecuta `grep -rniE "zuniga|ranguil|carracedo|auquinco|nerquihue|<cliente de origen>" src/` y deja **una sola** constante con la URL base (`API_BASE`, §10.3).
 10. **Claves de `localStorage` con el nombre del cliente.** Todos los dashboards comparten origen (`app.jteanalytics.cl`) y por lo tanto `localStorage`. Una clave como `jte_cache_totalizador` hace que un dashboard muestre la caché de otro. Usa `jte_cache_<cliente>_<endpoint>_<parámetros>` (Balsas, Tambo). González ya pasó por esto (notas del 2026-05-25).
 11. **La API entrega unidades de ingeniería.** Los divisores (cm → m, ×10, mV → V) van en un solo archivo de la API (`sensores.config.ts`, §10.2), no repartidos entre `Home.tsx`, el diagrama, el exportador y el monitor. En los clientes antiguos la misma conversión está en tres o cuatro sitios y no siempre coincide (Zuñiga, Ranguil).
-12. **Caché de totales diarios:** el día en curso nunca se guarda (ni en `*_daily_metrics` ni en `localStorage`) y el día anterior se recalcula siempre, porque pudo cachearse incompleto (Cumpeo). Un día sin lecturas es `NULL`/"sin datos", no `0`.
+12. **Caché de totales diarios:** el día en curso nunca se guarda (ni en `*_daily_metrics` ni en `localStorage`) y el día anterior se recalcula siempre, porque pudo cachearse incompleto (Cumpeo). Un día sin lecturas es `NULL`/"sin datos", no `0`. Si se mantiene la tabla al corregir la API (Villa Carmen), vacíala **después** de reiniciar la API nueva (la anterior la vuelve a llenar) y publica el dashboard después de eso: si no, los días erróneos quedan en la caché del navegador. Las filas que la API antigua guardó para "hoy" se leerían como días cerrados dos días después.
 13. **Valida la entrada y responde 400, no 500.** `ValidationPipe({ transform: true })` global y DTO con `class-validator`: fechas `AAAA-MM-DD`, `start <= end`, `limit` entero entre 1 y 5000, parámetros de lista con `@IsIn`. Sin el pipe, las validaciones del DTO no se aplican (Zuñiga, Ranguil).
 14. **Umbrales en un solo lugar.** El nivel de alerta que dibuja el dashboard debe ser el mismo con que avisa el monitor. La plantilla lo lee del `.env` de la API y lo devuelve en el snapshot (`nivel_alerta`, `nivel_maximo`); Boldos y Cuevas lo leen del `.env` del monitor (`C:\AutomatizationServices\<cliente>\.env`, receta en `PROMPT_NivelAlarmas.txt`). En ambos casos documenta que `nivel_alerta` de `monitor_config.json` debe coincidir.
 15. **Puertos únicos y registrados.** Antes de asignar un puerto, revisa §12: hoy hay choques reales. Usa el siguiente libre (el último asignado es 3042) y anótalo en §12 y en el nginx.
@@ -301,7 +301,9 @@ Implementaciones en el repo, de la más reciente a la más antigua:
 
 | Cliente | Archivo | Particularidad |
 |---------|---------|----------------|
+| Villa Carmen | `VillaCarmen/front-villacarmen/src/components/ScadaDiagram.tsx` | Caso mínimo: un pozo con caudalímetro (`FlowMeter`) en la impulsión superior y un estanque que sale a la red; placa del pozo con caudal, freático, horómetro y consumo de hoy, totalizador y panel solar. El tablero va en la tarjeta lateral, no en el diagrama |
 | Hornillas | `Hornillas/front-hornillas/src/components/ScadaDiagram.tsx` | Pozo que llena dos estanques por un colector superior con T; cada estanque sale a la red con caudalímetro y manómetro (psi). Placa de vaciado con la pendiente en cm/h |
+| Carmen | `Carmen/DashboardCarmenReact/src/components/ScadaDiagram.tsx` | Pozo → estanque → bomba de superficie (`BoosterPump.tsx`) → estanque en cerro |
 | Cumpeo | `Cumpeo/front-cumpeo/src/components/ScadaDiagram.tsx` | Dos pozos que se unen a la línea, un estanque, indicadores de llegada de datos (`DataArrivalIndicator`), conversión de unidades en constantes |
 | Balsas | `Balsas/front-balsas/src/components/ScadaDiagram.tsx` | Dos pozos (uno sin caudalímetro todavía: muestra `--`), estanque y descarga a la red; la API ya entrega unidades de ingeniería, así que el diagrama no divide |
 | Cuevas | `Cuevas/front-cuevas/src/components/ScadaDiagram.tsx` | Dos estanques de equipos distintos (`SSR_CUEVAS` y `ESTANQUE_20M3`) |
@@ -309,7 +311,7 @@ Implementaciones en el repo, de la más reciente a la más antigua:
 | Ranguil | `Ranguil/DashboardRanguilReact/src/components/ScadaDiagram.tsx` | Dos estanques (uno en cm y otro en m) |
 | Zuñiga | `Zuniga/DashboardZunigaReact/src/components/ScadaDiagram.tsx` | Referencia de la skill |
 
-Los demás SSR (Aromos, Auquinco, Boldos, Bucalemu, California, Carmen, Cocalán, Compañía, González, Idahue, Manzano, Nerquihue, Puquillay, Quillay, Trinidad, Villa Carmen) siguen con el diagrama antiguo de sprites PNG (`Elbow.tsx`, imágenes de bomba y estanque). Son candidatos al modo "migrar desde sprites" de la skill.
+Los demás SSR (Aromos, Auquinco, Boldos, Bucalemu, California, Cocalán, Compañía, González, Idahue, Manzano, Nerquihue, Puquillay, Quillay, Trinidad) siguen con el diagrama antiguo de sprites PNG (`Elbow.tsx`, imágenes de bomba y estanque). Son candidatos al modo "migrar desde sprites" de la skill.
 
 ### 5.5 Pasos (resumen; el detalle está en la skill)
 
@@ -335,7 +337,7 @@ Los demás SSR (Aromos, Auquinco, Boldos, Bucalemu, California, Carmen, Cocalán
 
 ### 6.1 Qué es
 
-Un servicio Python **único e idéntico para todos los sitios**: `MonitorEstanques/monitorEstanques.py`, v1.1.0. Se copia a cada sitio con el nombre de archivo que ya usa su servicio, y lo propio de cada sitio vive en `monitor_config.json` y `.env`. Consulta la API pública del sitio (nunca la BD) y envía avisos por WhatsApp con UltraMsg:
+Un servicio Python **único e idéntico para todos los sitios**: `MonitorEstanques/monitorEstanques.py`, v1.4.0. Se copia a cada sitio con el nombre de archivo que ya usa su servicio, y lo propio de cada sitio vive en `monitor_config.json` y `.env`. Consulta la API pública del sitio y envía avisos por WhatsApp con UltraMsg. Solo si el sitio no tiene API (Guindo) lee la BD: ver "Fuente MySQL" abajo.
 
 - **Desconexión** al grupo admin cuando un equipo o sensor pasa `UMBRAL_DESCONEXION_MINUTOS` (30) sin datos: un aviso, otro al recuperarse y un recordatorio cada `RECORDATORIO_DESCONEXION_HORAS` (24). Si se desconectan varios en el mismo ciclo, van agrupados en un solo mensaje. Con `DESTINO_DESCONEXION: "cliente"` (v1.2.0; en `parametros` de `monitor_config.json` o en `.env`), esos avisos —desconexión y conexión restablecida— van a `API_TO` en vez de `API_TO_ADMIN`, al mismo destinatario que los avisos de nivel. Las alertas de API y de reinicio siempre van al admin. Por defecto es `admin`.
 - **Falla de la API** al grupo admin, tras `UMBRAL_FALLOS_API` (5) ciclos fallidos seguidos, y aviso de recuperación.
@@ -343,6 +345,8 @@ Un servicio Python **único e idéntico para todos los sitios**: `MonitorEstanqu
   - nivel crítico, con tendencia y tiempo estimado de vaciado por regresión lineal sobre una ventana de 30 min;
   - posible rebalse;
   - las alertas se repiten cada `REPETIR_ALERTA_MINUTOS`.
+- **Opcional, pérdida de señal (v1.3.0):** `lecturas_iguales_alerta: N` en un estanque avisa cuando las últimas N lecturas son idénticas (enlace sensor–equipo caído, el equipo repite el último nivel), recuerda cada `REPETIR_SENAL_MINUTOS` (60) y avisa la recuperación; `DESTINO_SENAL` = `cliente` (defecto) o `admin`. **Mide antes las repeticiones normales**: en Carmen (cm, cada 2 min) N=3 habría saltado 17 veces al día, N=10 0,9 y N=15 0,4. Mientras el valor está congelado la tendencia es "Estable" y la alerta de nivel crítico no salta.
+- **Fuente MySQL (v1.4.0), solo para sitios sin API:** `"fuente": "mysql"` y `"mysql": {"tabla": "apr_guindo_alto"}` en `monitor_config.json`; cada estanque lleva `sensor` (el `mt_name`) en vez de `endpoint` y `conexion` lleva `sensores` (lista de un sensor representativo por equipo, con `nombres`). Credenciales `MY_HOST`, `MY_USER`, `MY_PASSWORD`, `MY_DATABASE` (`MY_PORT`) en `.env`; hora sin zona = Chile; una base caída da un solo aviso "ALERTA BASE DE DATOS". Referencia: `Guindo/monitor_config.json`. Si el sitio tiene API, úsala: este modo es el puente hasta crearla.
 - **Estado persistido** en `estado_monitor.json`: un reinicio no repite avisos.
 - **Configuración que se relee en cada ciclo:** cambiar un umbral no requiere reiniciar.
 
@@ -368,7 +372,7 @@ Estado al 2026-11-18: 25 sitios registrados en `sincronizar.py` y todas las copi
 - **estanques + conexión:** Balsas (`/equipos`, por sensor), Boldos (por sensor, umbral 10 min), Ranguil (equipo completo), Tambo (3 estanques, por sensor);
 - **solo conexión:** Araucarias (equipo), Montes (`/latest`, por sensor), Undurraga (por sensor).
 
-**Sin monitor:** Amigos, Carracedo, Encinos, Miraflores, Quillay, Trinidad, Zagal, Guindo y Llaveria (estos dos necesitan una API nueva: hoy leen MySQL directo). Olivar Bajo tiene su propio monitor en `services/`. **Viveros** (2026-11-18) usa F3 en modo conexión por sensor (`Viveros/services/monitorConexionViveros.py`) y además `monitorUnificado.py` para las alarmas de rango. Zuñiga mantiene además `healthCheckService.py` (latido "todo OK" a las 00:00 y 12:00 al grupo del cliente).
+**Sin monitor:** Amigos, Carracedo, Encinos, Miraflores, Quillay, Trinidad, Zagal y Llaveria (script propio con MySQL; se puede migrar como Guindo). **Guindo** (2026-12-07) usa F3 con `"fuente": "mysql"`: 1 estanque + conexión por sensor de sus dos equipos. Olivar Bajo tiene su propio monitor en `services/`. **Viveros** (2026-11-18) usa F3 en modo conexión por sensor (`Viveros/services/monitorConexionViveros.py`) y además `monitorUnificado.py` para las alarmas de rango. Zuñiga mantiene además `healthCheckService.py` (latido "todo OK" a las 00:00 y 12:00 al grupo del cliente).
 
 ### 6.3 Requisitos
 
@@ -392,6 +396,7 @@ Estado al 2026-11-18: 25 sitios registrados en `sincronizar.py` y todas las copi
 | `Montes/monitor_config.json` | Ejemplo: solo conexión, por sensor, con nombres visibles |
 | `Undurraga/monitor_config.json` | Ejemplo: solo conexión, por sensor, ignorando totalizadores y un sensor de prueba |
 | `Araucarias/monitor_config.json` | Ejemplo: solo conexión, equipo completo |
+| `Guindo/monitor_config.json` | Ejemplo: sin API (`"fuente": "mysql"`), estanque + conexión por sensor |
 | `Boldos/monitor_config.json`, `Ranguil/monitor_config.json` | Ejemplos: estanques y conexión |
 
 ### 6.5 Pasos
@@ -695,7 +700,7 @@ Estado al 2026-11-18. "Puerto" es el de `ecosystem.config.js` o, si no tiene, el
 | Boldos | `api-boldos` (3013) | `ssr_boldos` | `DashboardBoldos` | sprites | 2 estanques + conexión (10 min) | Nivel de alarma desde el `.env` del monitor. Sin `ecosystem.config.js` |
 | Bucalemu | `api-bucalemu-postgres` (3004) | `ssr_bucalemu` | `DashboardBucalemuNuevo` | sprites | 4 estanques | Rutas bajo `/metrics/`; `brokerAutomatizacion.py` publica el nivel de Casuto por MQTT |
 | California | `api-california` (3034) | `ssr_california` | `front-california` | sprites | 2 estanques | DGA 21:00 (F5, script de referencia); `provideorCalifornia.py` |
-| Carmen | `api-carmen` (3023) | `ssr_carmen_bajo` | `DashboardCarmenReact` | sprites | 2 estanques | Rutas `nivel_bajo`, `nivel_sentina`. `package.json` incluye `mysql2`, pero la conexión es PostgreSQL |
+| Carmen | `api-carmen` (3023) | `ssr_carmen_bajo` | `DashboardCarmenReact` | CSS | 2 estanques (+ pérdida de señal en Cerro; en LINUX_02) | API y dashboard modernizados el 2026-12-04, **sin desplegar** (`DOCUMENTACION.md`). Dos equipos (`_POZO`, `_SENTINA`); la API entrega unidades crudas; rutas `nivel_bajo`, `nivel_sentina`. `ssr_carmen_daily_metrics` ya no se usa. `BoosterPump.tsx`: bomba de superficie. `api-carmen.zip` versionado incluye `.env` |
 | Carracedo | `api-carracedo` (3021) | `carracedo` | `dashboard-carracedo` | — | — | DGA 21:00 (F5). Sin `ecosystem.config.js` |
 | Cocalán | `api-cocalan` (3029) | `ssr_cocalan` | `front-cocalan` | sprites | 1 estanque | Lecturas repetidas ×10 (`DISTINCT ON`); `base: "/cocalan"` sin barra final |
 | Compañía | `api-compania` (3028) | `ssr_compania` | `front-compania` | sprites | 1 estanque | Horómetro desde la señal `bomba`; `mqttProviderCompania.py` |
@@ -703,7 +708,8 @@ Estado al 2026-11-18. "Puerto" es el de `ecosystem.config.js` o, si no tiene, el
 | Cumpeo | `api-cumpeo` (3036) | `ssr_cumpeo` | `front-cumpeo` | CSS | 1 estanque | Resumen mensual, indicador de llegada de datos; `providerCumpeo.py`. Sin `ecosystem.config.js` |
 | Encinos | `api-encinos` (3039) | `encinos` | `front-encinos` | — | — | DGA 21:00 (F5, con el bug de §13). Sin `ecosystem.config.js` |
 | González | `api-gonzalez` (3012) | `ssr_gonzalez` | `gonzalez-dashboard` | sprites | 2 estanques | Sin `ecosystem.config.js` |
-| Guindo, Llaveria | — | MySQL `apr_guindo_alto`, `apr_llaveria` | — | — | scripts propios con MySQL | Fuera del monitor unificado hasta tener API |
+| Guindo | — | MySQL `apr_guindo_alto` | — | — | 1 estanque + conexión (F3 `"fuente": "mysql"`) | Sin API. Dos equipos: `BOMBA_GUINDO_ALTO` (nivel en `REG116`, ÷100) y `TK_GUINDO_ALTO`; lecturas cada 2 min; `mt_time_2` en hora Chile |
+| Llaveria | — | MySQL `apr_llaveria` | — | — | script propio con MySQL | Sin API; migrable a F3 `"fuente": "mysql"` como Guindo |
 | Hornillas | `api-hornillas` (3031) | `ssr_hornillas` | `front-hornillas` | CSS | 2 estanques | Modernizado el 2026-12-01 (plantilla §10, F1, `DOCUMENTACION.md`); rutas numeradas antiguas conservadas (`nivel2`, `caudal_pozo`…) más `consumo_hora?linea=`; umbrales del dashboard en el `.env` de la API, distintos de `monitor_config.json` (por confirmar). La tabla **no tiene id** y `mt_value` es `numeric`; el colector repite lecturas (hasta 7 veces con la misma hora) y reinserta el valor anterior con hora nueva |
 | Idahue | `api-idahue` (3024) | `ssr_idahue` | `DashboardIdahueReact` | sprites | 2 estanques (desconexión a `cliente`) | Rutas por planta (`nivel_planta1`…); `DESTINO_DESCONEXION: "cliente"` desde 2026-11-28; sin `ValidationPipe` en `main.ts`; rangos de nivel y horómetro en UTC (`T00:00:00Z`); el snapshot no devuelve `nivel_alerta` |
 | Manzano | `api-manzano` (3033) | `ssr_manzano` | `front-manzano` | sprites | 1 estanque | — |
@@ -718,7 +724,7 @@ Estado al 2026-11-18. "Puerto" es el de `ecosystem.config.js` o, si no tiene, el
 | Tambo | `api-tambo` (3040) | `ssr_tambo` | `front-tambo` | CSS | 3 estanques + conexión | `providerTambo.py` (§10.4); totalizadores por pozo aún no llegan (`/totalizador` responde 503). Sin `ecosystem.config.js` |
 | Trinidad | `api-trinidad` (3038; `main.ts` dice 3000) | `ssr_trinidad` + MySQL `apr_marchigue` | `front-trinidad` | sprites | — | Sirve también el nivel de Marchigüe |
 | Undurraga | `api-undurraga` (3002) | `undurraga_metrics` | `dashboardUndurraga` | — | conexión (sensor) | Referencia F1 y §7; ingesta por `POST`; `PLAN_MEJORAS.md` |
-| Villa Carmen | `api-villacarmen` (3030) | `ssr_villa_carmen` | `front-villacarmen` | sprites | 1 estanque | Sin `ecosystem.config.js` |
+| Villa Carmen | `api-villacarmen` (3030) | `ssr_villa_carmen` | `front-villacarmen` | CSS | 1 estanque | API y dashboard modernizados el 2026-12-07 como Carmen, **sin desplegar** (`DOCUMENTACION.md`, migraciones en `api-villacarmen/migrations/`). Un equipo (`SSR_VILLA_CARMEN`), lecturas cada 2 min, `mt_value` integer; la API entrega unidades crudas. Mantiene `ssr_villa_carmen_daily_metrics` (regla 12). Unidad de totalizador o de caudal por confirmar (no cuadran entre sí) |
 | Viveros | `api-viveros` (3005) | `viveros_tambo` (`sensor_id` **integer**, aunque la entidad diga varchar) + `viveros_umbrales` | `viverosDashboard` | — | conexión (sensor, F3) + alarmas de rango (`monitorUnificado.py` v2) | Temperatura, humedad y VPD por zona; ingesta por MQTT (`brokerViverosTempHumedad.py`, topic `/CAMARA_VET`) y exterior desde Open-Meteo; el `POST /` sigue en la API. Rangos en `viveros_umbrales` (`GET/PATCH /config`). Referencia de §7 (estado, cumplimiento, informe PDF). `PLAN_MEJORAS.md` |
 | Zagal | `api-zagal-pg` (3003) | `parc_18_zagal`, `parc_57_zagal`, `parc_82_zagal` | `Zagal/18`, `57`, `82` (mismo código, cambia `config.ts`) | — (mapa Leaflet + KML) | — | Riego por sectores con triggers (`sql/002_triggers_riego.sql`); `QueryCache`; `ApiZagal` es la versión MySQL anterior |
 | Zuñiga | `api-zuniga` (3000) | `ssr_zuniga` | `DashboardZunigaReact` | CSS (referencia de la skill) | 1 estanque | `healthCheckService.py`; `DOCUMENTACION.md` |
@@ -758,13 +764,13 @@ Encontrados al revisar el repo; **ninguno está corregido**. Se basan en el cód
    - `ZunigaMediciones/api-zunigamediciones/ecosystem.config.js` también usa 3017 (su `main.ts` dice 3027);
    - ReconocimientoVehiculos y MavalECommerce usan 3000, el de Zuñiga.
 6. **Secretos con valor por defecto:** Mantenimiento, las tres Mediciones, Cotizaciones y Maval firman los JWT con `'secreto_super_seguro'` si falta `JWT_SECRET`; ReconocimientoVehiculos con `'secretKey'`; MavalECommerce con `'defaultSecret'` (Viveros corregido en el repo el 2026-11-18, falta desplegar). CheckListVehiculos tiene `synchronize: true` en producción y devuelve `password_hash` en `GET /checklists` (B2).
-6b. **Totales diarios congelados con valor parcial (caché diaria en UTC).** `calculateAndCacheDaily` calcula "hoy" con `new Date().toISOString()`: desde las 21:00 (20:00 en invierno) el día en curso ya no es "hoy", queda en `ssr_<cliente>_daily_metrics` con el valor de la última consulta antes de esa hora y no se recalcula nunca. En Hornillas había días con 20–53 % menos que la integral del caudal. El mismo patrón (`todayStr = new Date().toISOString()`) está en Auquinco, Boldos, California, Carmen, Cocalán, Cuevas, González, Manzano, Nerquihue, Puquillay, Ranguil, Trinidad, Villa Carmen y Zuñiga. Corrección: la de Hornillas (§10.2, sin caché) o, si se mantiene la tabla, la regla 12 de §3 con el día de Chile; después vaciar la tabla. Query de diagnóstico: `Hornillas/api-hornillas/migrations/revisar-totalizador.sql`.
+6b. **Totales diarios congelados con valor parcial (caché diaria en UTC).** `calculateAndCacheDaily` calcula "hoy" con `new Date().toISOString()`: desde las 21:00 (20:00 en invierno) el día en curso ya no es "hoy", queda en `ssr_<cliente>_daily_metrics` con el valor de la última consulta antes de esa hora y no se recalcula nunca. En Hornillas había días con 20–53 % menos que la integral del caudal. El mismo patrón (`todayStr = new Date().toISOString()`) está en Auquinco, Boldos, California, Cocalán, Cuevas, González, Manzano, Nerquihue, Puquillay, Ranguil, Trinidad y Zuñiga (Villa Carmen corregido en el repo el 2026-12-07, con la caché mantenida: ver `VillaCarmen/DOCUMENTACION.md`; en su BD había días guardados con un tercio del valor real). Corrección: la de Hornillas (§10.2, sin caché) o, si se mantiene la tabla, la regla 12 de §3 con el día de Chile; después vaciar la tabla. Query de diagnóstico: `Hornillas/api-hornillas/migrations/revisar-totalizador.sql`.
 
 ### 13.2 Media
 
 7. **Días y horas en UTC** en los SSR antiguos: la mayoría arma rangos con `T00:00:00Z` y `toISOString()` (Zuñiga, hallazgo 3; Ranguil, #7–#8); Compañía agrupa el horómetro con `AT TIME ZONE 'UTC'`. Entre las 21:00 y las 24:00 el "hoy" de la API no coincide con el del cliente. La corrección es la de §10.2.
 8. **Sin `ValidationPipe`** en casi todas las APIs SSR (entre ellas solo lo tienen Balsas, Bucalemu, Cuevas, Montes y Undurraga): fechas inválidas dan 500 (regla 13 de §3).
-9. **Once APIs sin `ecosystem.config.js`** (Araucarias, Boldos, Carracedo, Cuevas, Cumpeo, Encinos, González, Maval, Puquillay, Tambo, Villa Carmen): el puerto y el nombre en pm2 dependen de cómo se lanzaron a mano.
+9. **Diez APIs sin `ecosystem.config.js`** (Araucarias, Boldos, Carracedo, Cuevas, Cumpeo, Encinos, González, Maval, Puquillay, Tambo; Villa Carmen lo tiene desde el 2026-12-07): el puerto y el nombre en pm2 dependen de cómo se lanzaron a mano.
 10. **`Montes/nginx.conf` desactualizado** (llega a 3020). Conviene versionar el nginx real del servidor o, al menos, mantener §12 al día.
 11. **Exportador antiguo** (`xlsx@0.18.5` + `file-saver`) en todos los dashboards salvo Montes, Undurraga y Hornillas: librería abandonada y fechas en UTC. Migrar con F1 cuando se toque cada cliente.
 12. **Cumpeo tiene cambios sin commit** (API, SCADA, resumen mensual): confirmar que lo desplegado coincide con el repo.

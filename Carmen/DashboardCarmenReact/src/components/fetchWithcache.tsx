@@ -1,106 +1,79 @@
-interface Metric {
-  value: number;
-  time: string;
-}
-// Fetch con Caché
-export const fetchWithCache = async (
+import { DIAS_GRAFICO, apiUrl, type DailyMetric } from "../carmen";
+import { sumarDias } from "../lib/fechas";
+
+export const fetchApi = async <T,>(
   endpoint: string,
-  endStr: string,
-): Promise<Metric[]> => {
-  const oldCacheKey = `jte_cache_${endpoint}`;
-  const cacheKey = `jte_cache_carmen_${endpoint}`;
-
-  // Eliminar caché antigua si existe para evitar conflictos con otros clientes
-  if (localStorage.getItem(oldCacheKey)) {
-    localStorage.removeItem(oldCacheKey);
-  }
-
-  const cached = localStorage.getItem(cacheKey);
-  let data: Metric[] = cached ? JSON.parse(cached) : [];
-
-  let startStr = "";
-  if (data.length > 0) {
-    startStr = data[data.length - 1].time.split("T")[0];
-  } else {
-    const d = new Date();
-    d.setDate(d.getDate() - 15);
-    startStr = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "America/Santiago",
-    }).format(d);
-  }
-
-  const res = await fetch(
-    `https://app.jteanalytics.cl/carmen/${endpoint}?start=${startStr}&end=${endStr}`,
-  );
-  const newData: Metric[] = await res.json();
-
-  const newDates = new Set(newData.map((d) => d.time.split("T")[0]));
-  data = data.filter((d) => !newDates.has(d.time.split("T")[0]));
-  const merged = [...data, ...newData];
-
-  const toCache = merged.filter((d) => d.time.split("T")[0] !== endStr);
-  localStorage.setItem(cacheKey, JSON.stringify(toCache));
-
-  return merged;
+  params: Record<string, string> = {},
+): Promise<T> => {
+  const res = await fetch(apiUrl(endpoint, params));
+  if (!res.ok) throw new Error(`HTTP ${res.status} en ${endpoint}`);
+  return res.json();
 };
 
-export const fetchWithCacheMulti = async <T extends Record<string, Metric[]>>(
+// Caché local de series diarias (totalizador y horómetro). La clave lleva el
+// cliente porque todos los dashboards comparten origen (app.jteanalytics.cl) y,
+// por lo tanto, localStorage. "v2": la API anterior entregaba días calculados con
+// la hora UTC (valores parciales); con otra clave esos valores se descartan.
+const PREFIJO = "jte_cache_v2_carmen_";
+
+const leer = (clave: string): DailyMetric[] => {
+  try {
+    const crudo = localStorage.getItem(clave);
+    return crudo ? (JSON.parse(crudo) as DailyMetric[]) : [];
+  } catch {
+    return [];
+  }
+};
+
+const guardar = (clave: string, datos: DailyMetric[]) => {
+  try {
+    localStorage.setItem(clave, JSON.stringify(datos));
+  } catch {
+    // Sin almacenamiento disponible: se sigue sin caché.
+  }
+};
+
+/**
+ * Últimos DIAS_GRAFICO días (incluido hoy) de una serie diaria. Solo se guardan
+ * días cerrados y nunca más de DIAS_GRAFICO; el día anterior se vuelve a pedir
+ * siempre, porque pudo guardarse antes de que llegaran todas sus lecturas.
+ */
+export const fetchWithCache = async (
   endpoint: string,
-  endStr: string,
-): Promise<T> => {
-  const oldCacheKey = `jte_cache_${endpoint}`;
-  const cacheKey = `jte_cache_carmen_${endpoint}`;
+  hoy: string,
+  dias = DIAS_GRAFICO,
+): Promise<DailyMetric[]> => {
+  const clave = `${PREFIJO}${endpoint}`;
+  const desde = sumarDias(hoy, -(dias - 1));
+  const ayer = sumarDias(hoy, -1);
 
-  // Eliminar caché antigua si existe para evitar conflictos con otros clientes
-  if (localStorage.getItem(oldCacheKey)) {
-    localStorage.removeItem(oldCacheKey);
-  }
+  const cacheados = leer(clave).filter((d) => d.time >= desde && d.time < ayer);
+  const ultimo = cacheados.at(-1)?.time;
+  const start = ultimo ? sumarDias(ultimo, 1) : desde;
 
-  const cached = localStorage.getItem(cacheKey);
-  const data: Record<string, Metric[]> = cached ? JSON.parse(cached) : {};
+  const res = await fetch(apiUrl(endpoint, { start, end: hoy }));
+  if (!res.ok) throw new Error(`HTTP ${res.status} en ${endpoint}`);
+  const nuevos: DailyMetric[] = await res.json();
 
-  // Find startStr
-  let startStr = "";
-  const keys = Object.keys(data);
-  if (keys.length > 0 && data[keys[0]] && data[keys[0]].length > 0) {
-    startStr = data[keys[0]][data[keys[0]].length - 1].time.split("T")[0];
-  } else {
-    const d = new Date();
-    d.setDate(d.getDate() - 15);
-    startStr = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "America/Santiago",
-    }).format(d);
-  }
+  const fechasNuevas = new Set(nuevos.map((d) => d.time));
+  const todos = [...cacheados.filter((d) => !fechasNuevas.has(d.time)), ...nuevos]
+    .filter((d) => d.time >= desde && d.time <= hoy)
+    .sort((a, b) => a.time.localeCompare(b.time));
 
-  const res = await fetch(
-    `https://app.jteanalytics.cl/carmen/${endpoint}?start=${startStr}&end=${endStr}`,
+  guardar(
+    clave,
+    todos.filter((d) => d.time < hoy),
   );
-  const newData: Record<string, Metric[]> = await res.json();
+  return todos;
+};
 
-  const merged: Record<string, Metric[]> = {};
-  const toCache: Record<string, Metric[]> = {};
-
-  const allKeys = new Set([...Object.keys(data), ...Object.keys(newData)]);
-
-  allKeys.forEach((k) => {
-    const oldArray = data[k] || [];
-    const newArray = newData[k] || [];
-
-    const newDates = new Set(newArray.map((d) => d.time.split("T")[0]));
-    const filteredOld = oldArray.filter(
-      (d) => !newDates.has(d.time.split("T")[0]),
-    );
-
-    const mergedArray = [...filteredOld, ...newArray];
-    merged[k] = mergedArray;
-
-    const toCacheArray = mergedArray.filter(
-      (d) => d.time.split("T")[0] !== endStr,
-    );
-    toCache[k] = toCacheArray;
-  });
-
-  localStorage.setItem(cacheKey, JSON.stringify(toCache));
-
-  return merged as T;
+/** Borra las claves de la versión anterior de la caché (jte_cache_carmen_*). */
+export const limpiarCacheAntigua = () => {
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith("jte_cache_carmen_"))
+      .forEach((k) => localStorage.removeItem(k));
+  } catch {
+    // Sin acceso a localStorage.
+  }
 };

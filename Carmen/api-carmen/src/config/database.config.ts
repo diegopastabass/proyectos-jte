@@ -16,11 +16,12 @@ export class DatabaseConfig implements TypeOrmOptionsFactory {
       database: this.config.get<string>('DB_NAME'),
       autoLoadEntities: true,
       synchronize: false,
+      ssl: {
+        rejectUnauthorized: false,
+      },
       extra: {
-        ssl: {
-          rejectUnauthorized: false,
-        },
         max: 5,
+        statement_timeout: 30000,
       },
     };
   }

@@ -1,65 +1,45 @@
-// Imports
 import { useState } from "react";
 import lgoJte from "../assets/logoJte.png";
 import logoCarmen from "../assets/logoCarmen.png";
+import { RETRASO_MIN, SIN_DATOS_MIN, SITIO } from "../carmen";
+import { fechaHoraChile } from "../lib/fechas";
 
-// NavbarProps
 interface NavbarProps {
+  /** ISO del último dato recibido. */
   text?: string;
+  /** Hora de la última actualización (ms); la página la renueva en cada ciclo. */
+  ahora: number;
   children?: React.ReactNode;
 }
 
-// Navbar
-function Navbar(props: NavbarProps) {
-  const { text, children } = props;
-
+function Navbar({ text, ahora, children }: NavbarProps) {
   const [isFullScreen, setIsFullScreen] = useState(false);
 
   let formattedDate = "Desconocida";
-  let timeDiffMinutes = null;
-
-  if (text) {
-    const timestamp = new Date(text);
-    const now = new Date();
-    const diffMs = now.getTime() - timestamp.getTime();
-    timeDiffMinutes = Math.floor(diffMs / 60000);
-    formattedDate = timestamp.toLocaleString("es-CL", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
-  }
-
   let freshnessClass = "";
-  if (timeDiffMinutes !== null) {
-    if (timeDiffMinutes <= 10) {
-      freshnessClass = "bg-success text-white";
-    } else if (timeDiffMinutes <= 20) {
-      freshnessClass = "bg-warning text-dark";
-    } else {
-      freshnessClass = "bg-danger text-white";
-    }
+  if (text) {
+    const minutos = Math.floor((ahora - new Date(text).getTime()) / 60000);
+    // Siempre en hora de Chile, aunque el navegador esté en otra zona
+    formattedDate = fechaHoraChile(text);
+    freshnessClass =
+      minutos <= RETRASO_MIN
+        ? "bg-success text-white"
+        : minutos <= SIN_DATOS_MIN
+          ? "bg-warning text-dark"
+          : "bg-danger text-white";
   }
 
-  // toggleFullScreen
   const toggleFullScreen = () => {
     if (!document.fullscreenElement) {
       document.documentElement
         .requestFullscreen()
-        .then(() => {
-          setIsFullScreen(true);
-        })
-        .catch((err) => {
-          console.error(err.message);
-        });
+        .then(() => setIsFullScreen(true))
+        .catch((err) => console.error(`No se pudo activar pantalla completa: ${err.message}`));
     } else {
       document
         .exitFullscreen()
-        .then(() => {
-          setIsFullScreen(false);
-        })
-        .catch((err) => {
-          console.error(err.message);
-        });
+        .then(() => setIsFullScreen(false))
+        .catch((err) => console.error(`No se pudo salir de pantalla completa: ${err.message}`));
     }
   };
 
@@ -68,48 +48,31 @@ function Navbar(props: NavbarProps) {
       className="navbar navbar-expand-lg navbar-light bg-light rounded shadow-sm mt-2 mx-auto px-3"
       style={{ width: "98%", maxWidth: "100%" }}
     >
-      <div className="container-fluid d-flex flex-wrap align-items-center justify-content-between gap-3">
-        <a
-          className="navbar-brand d-flex align-items-center gap-2 mb-0 me-lg-4"
-          href="/carmen/"
-        >
-          <img src={lgoJte} alt="logo" width={50} height={34} />
-          <img src={logoCarmen} alt="logo" width={100} />
-          <span className="h5 mb-0 d-none d-md-inline">
-            El Carmen Bajo - La Media Luna
-          </span>
+      <div className="container-fluid d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <a className="navbar-brand d-flex align-items-center gap-2 mb-0" href="/carmen/">
+          <img src={lgoJte} alt="JTE Analytics" width={50} height={34} />
+          <img src={logoCarmen} alt="" height={64} className="carmen-logo" />
+          <span className="h5 mb-0 text-wrap">{SITIO}</span>
         </a>
-
-        <div className="d-flex align-items-center gap-2 flex-grow-1">
-          <div className="d-flex flex-column align-items-center text-lg-start">
-            <span className={`badge rounded-pill ${freshnessClass}`}>
-              {formattedDate}
-            </span>
-          </div>
+        <div className="d-flex flex-column align-items-center flex-grow-1 order-2 order-lg-0">
+          <span className={`badge rounded-pill ${freshnessClass}`} title="Último dato recibido (hora Chile)">
+            {formattedDate}
+          </span>
         </div>
       </div>
-
-      <div className="ms-auto d-none d-md-block m-4 ">{children}</div>
-
-      <button
-        className="btn btn-outline-secondary d-none d-md-inline-block"
-        onClick={toggleFullScreen}
-        title={
-          isFullScreen ? "Salir de Pantalla Completa" : "Pantalla Completa"
-        }
-        aria-label={
-          isFullScreen ? "Salir de Pantalla Completa" : "Pantalla Completa"
-        }
-      >
-        {isFullScreen ? (
-          <i className="bi bi-fullscreen-exit"></i>
-        ) : (
-          <i className="bi bi-fullscreen"></i>
-        )}
-      </button>
+      <div className="ms-auto d-flex gap-2 m-2">
+        {children}
+        <button
+          className="btn btn-outline-secondary d-none d-md-inline-block"
+          onClick={toggleFullScreen}
+          title={isFullScreen ? "Salir de pantalla completa" : "Pantalla completa"}
+          aria-label={isFullScreen ? "Salir de pantalla completa" : "Pantalla completa"}
+        >
+          <i className={`bi ${isFullScreen ? "bi-fullscreen-exit" : "bi-fullscreen"}`}></i>
+        </button>
+      </div>
     </nav>
   );
 }
 
-// Export
 export default Navbar;

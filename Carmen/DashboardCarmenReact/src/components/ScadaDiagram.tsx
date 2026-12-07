@@ -1,187 +1,226 @@
-import React, { type CSSProperties } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import Tank from "./Tank";
 import Pipe from "./Pipe";
 import Pump from "./Pump";
-import Elbow from "./Elbow";
-import Sentina from "./Sentina";
-import States from "./States";
-
-import pozoTankImage from "../assets/newTank.png";
-import sentinaTankImage from "../assets/newTank2.png";
-import newPipeImage from "../assets/newPipe.png";
-import newElbowImage from "../assets/newElbow.png";
-import newPumpImage from "../assets/newPump.png";
-import newSentinaImage from "../assets/sentina.png";
-
-// Interfaces
-interface Snapshot {
-  snapshot: Datos;
-  tiempo_vaciado_pozo: number;
-  tiempo_vaciado_formatted_pozo: string;
-  tiempo_vaciado_sentina: number;
-  tiempo_vaciado_formatted_sentina: string;
-}
-
-interface Datos {
-  POZO: Pozo;
-  SENTINA: Sentina;
-}
-
-interface Pozo {
-  falla: Metric;
-  freatico: Metric;
-  automatico: Metric;
-  horometro: Metric;
-  nivel: Metric;
-  bomba: Metric;
-}
-
-interface Sentina {
-  automatico: Metric;
-  horometro: Metric;
-  nivel: Metric;
-  solar: Metric; // Dividir entre 1000
-  bomba: Metric;
-  AI23: Metric;
-}
-
-interface Metric {
-  value: number;
-  time: string;
-}
+import BoosterPump from "./BoosterPump";
+import { PressureGauge } from "./Instruments";
+import "./scada/scada.css";
+import {
+  DIV,
+  formatMinutes,
+  formatNumero,
+  leer,
+  valorDeHoy,
+  type DailyMetric,
+  type Datos,
+  type EstanqueId,
+} from "../carmen";
+import { hoyChile } from "../lib/fechas";
 
 interface ScadaDiagramProps {
-  data: Snapshot;
-  horPoz: string;
-  horSen: string;
+  data: Datos;
+  /** Series diarias de horómetro (minutos) por estanque/equipo. */
+  horometro: Partial<Record<EstanqueId, DailyMetric[]>>;
 }
 
-const SPRITE_SIZE = 300;
+/* El diagrama se dibuja en un lienzo fijo y se escala al ancho disponible. */
+const STAGE_W = 1200;
+const STAGE_H = 630;
 
-const ScadaDiagram: React.FC<ScadaDiagramProps> = ({
-  data,
-  horPoz,
-  horSen,
-}) => {
-  const hasWaterFlow = data.snapshot.POZO.bomba.value === 1;
-  const hasWaterFlowSentina = data.snapshot.SENTINA.bomba.value === 1;
+/*
+ * Geometría (unidades del lienzo). Proceso supuesto, el mismo que dibujaba el
+ * diagrama anterior: el pozo llena el Estanque Pozo y la bomba de la sentina
+ * impulsa desde él hasta el Estanque Cerro, que entrega a la red.
+ */
+const POZO_X = 120;
+const GROUND_Y = 400;
+const WATER_Y = 450; // espejo de agua dibujado en el pozo (no es una medición)
+const PUMP_TOP = 440;
+const BOTTOM_Y = 625;
+const IMPULSION_Y = 70;
 
-  const imageAssets = {
-    pozoTank: pozoTankImage,
-    sentinaTank: sentinaTankImage,
-    newPipe: newPipeImage,
-    newElbow: newElbowImage,
-    newPump: newPumpImage,
-    newSentina: newSentinaImage,
-  };
+const T_POZO = { x: 390, y: 140, w: 200, h: 230, inletX: 60 };
+const T_CERRO = { x: 910, y: 110, w: 190, h: 220, inletX: 60 };
 
-  const containerStyle: CSSProperties = {
-    position: "relative",
-    maxWidth: "1200px",
-    height: "600px",
-    borderRadius: "8px",
+const SUCCION_Y = T_POZO.y + T_POZO.h - 36;
+const BOOSTER_X = 690;
+const PI_X = 765;
+const SUBIDA_X = 825;
+const CERRO_Y = 55;
+const SALIDA_Y = T_CERRO.y + T_CERRO.h - 40;
+const PRESION_MAX_BAR = 10;
+
+const useStageScale = () => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setScale(Math.min(1, entry.contentRect.width / STAGE_W));
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return { ref, scale };
+};
+
+const PlateRow: React.FC<{ label: string; value: string }> = ({ label, value }) => (
+  <div className="scada-plate__row">
+    <span className="scada-plate__label">{label}</span>
+    <span className="scada-plate__value">{value}</span>
+  </div>
+);
+
+const PlateTitle: React.FC<{ texto: string; encendida: boolean; falla?: boolean }> = ({
+  texto,
+  encendida,
+  falla,
+}) => (
+  <div className="pozo-plate__title" style={{ justifyContent: "space-between" }}>
+    {texto}
+    <span className={`pozo-plate__estado${encendida && !falla ? " is-on" : ""}`}>
+      {falla ? "Con falla" : encendida ? "En marcha" : "Detenida"}
+    </span>
+  </div>
+);
+
+const horas = (min: number | null) => (min === null ? "--" : formatMinutes(min));
+/** Contador acumulado: solo horas, con separador de miles. */
+const horasTotales = (min: number | null) => (min === null ? "--" : `${formatNumero(Math.floor(min / 60), 0)} h`);
+const num = (v: number | null, decimales: number, unidad: string) =>
+  v === null ? "--" : `${formatNumero(v, decimales)} ${unidad}`;
+
+const ScadaDiagram: React.FC<ScadaDiagramProps> = ({ data, horometro }) => {
+  const { ref, scale } = useStageScale();
+  const { estanques } = data;
+  const hoy = hoyChile();
+
+  const bombaPozo = leer(data, "POZO", "bomba") === 1;
+  const fallaPozo = leer(data, "POZO", "falla") === 1;
+  const autoPozo = leer(data, "POZO", "automatico");
+  const bombaSentina = leer(data, "SENTINA", "bomba") === 1;
+  const autoSentina = leer(data, "SENTINA", "automatico");
+  const freatico = leer(data, "POZO", "freatico", DIV.freatico);
+  const presion = leer(data, "SENTINA", "AI23", DIV.presion);
+  const solar = leer(data, "SENTINA", "solar", DIV.solar);
+  const modo = (v: number | null) => (v === null ? "--" : v === 1 ? "Automático" : "Apagado");
+
+  const tanque = (id: EstanqueId, tag: string, inflow: boolean) => {
+    const e = estanques[id];
+    const g = id === "pozo" ? T_POZO : T_CERRO;
+    const t = e.tiempo_vaciado;
+    return (
+      <Tank
+        x={g.x}
+        y={g.y}
+        width={g.w}
+        height={g.h}
+        level={e.nivel ?? 0}
+        volume={e.volumen_m3}
+        maxLevel={e.nivel_maximo}
+        alarmLevel={e.nivel === null ? undefined : e.nivel_alerta}
+        name={e.nombre}
+        tag={tag}
+        inletX={g.inletX}
+        inflow={inflow}
+        scaleStep={0.2}
+        labelStep={1}
+      >
+        <div className="scada-plate scada-plate--info" style={{ position: "static", marginTop: 8, minWidth: 190 }}>
+          <span className="scada-plate__label">Tiempo de vaciado</span>
+          <span className="scada-plate__value">{t.tiempo > 0 ? `Ø ${t.formatted}` : t.formatted}</span>
+          {t.pendiente_m_h !== null && (
+            <span className="scada-plate__label">
+              {t.pendiente_m_h > 0 ? "+" : ""}
+              {(t.pendiente_m_h * 100).toFixed(0)} cm/h · últimos {t.ventana_min} min
+            </span>
+          )}
+        </div>
+      </Tank>
+    );
   };
 
   return (
-    <div>
-      <div style={containerStyle}>
-        <States
-          style={{
-            maxWidth: "250px",
-            maxHeight: "150px",
-            marginBottom: "8px",
-          }}
-          title="Estado Tablero Pozo"
-          automatico={data.snapshot.POZO.automatico.value.toString()}
-          bomba={data.snapshot.POZO.bomba.value.toString()}
-          falla={data.snapshot.POZO.falla.value.toString()}
-        />
-        <States
-          style={{
-            maxWidth: "250px",
-            maxHeight: "120px",
-            marginBottom: "8px",
-          }}
-          title="Estado Tablero Sentina"
-          automatico={data.snapshot.SENTINA.automatico.value.toString()}
-          bomba={data.snapshot.SENTINA.bomba.value.toString()}
-        />
-
-        {/* 1. Bomba - Posición (0, 300) */}
-        <Pump
-          spriteWidth={SPRITE_SIZE}
-          spriteHeight={SPRITE_SIZE}
-          sentido={0}
-          image={imageAssets.newPump}
-          isActive={hasWaterFlow}
-          style={{ top: 340, left: -260 }}
-        />
-
-        {/* 2. Codo - Posición (0, 0) */}
-        <Elbow
-          spriteWidth={SPRITE_SIZE}
-          spriteHeight={SPRITE_SIZE}
-          a={0}
-          b={0}
-          image={imageAssets.newElbow}
-          hasWaterFlow={hasWaterFlow}
-          style={{ top: 40, left: -260 }}
-          freatico={data.snapshot.POZO.freatico.value}
-          horometro_diario={Number(horPoz)}
-          horometro_total={data.snapshot.POZO.horometro.value}
-        />
-
-        {/* 3. Tubería - Posición (300, 0) */}
+    <div ref={ref} className="scada scada-viewport" style={{ height: STAGE_H * scale }}>
+      <div className="scada-stage" style={{ transform: `scale(${scale})` }}>
+        {/* Impulsión del pozo al Estanque Pozo */}
         <Pipe
-          spriteWidth={SPRITE_SIZE}
-          spriteHeight={SPRITE_SIZE}
-          sentido={1}
-          image={imageAssets.newPipe}
-          hasWaterFlow={hasWaterFlow}
-          style={{ top: 40, left: 40 }}
+          points={[
+            [POZO_X, PUMP_TOP],
+            [POZO_X, IMPULSION_Y],
+            [T_POZO.x + T_POZO.inletX, IMPULSION_Y],
+            [T_POZO.x + T_POZO.inletX, T_POZO.y + 16],
+          ]}
+          flowing={bombaPozo}
+        />
+        <Pump
+          x={POZO_X}
+          groundY={GROUND_Y}
+          waterY={WATER_Y}
+          bottomY={BOTTOM_Y}
+          pumpTop={PUMP_TOP}
+          isActive={bombaPozo}
+          fault={fallaPozo}
+          freatico={freatico ?? undefined}
+          tag="B-01"
         />
 
-        {/* 4. Tanque Principal - Posición (600, 0). Max Volume: 7 */}
-        <Tank
-          spriteWidth={SPRITE_SIZE}
-          spriteHeight={SPRITE_SIZE}
-          positionX={600}
-          positionY={0}
-          image={imageAssets.pozoTank}
-          volume={data.snapshot.POZO.nivel.value}
-          maxVolume={3.5}
-          style={{ top: 40, left: 340 }}
-          name="Estanque Pozo"
-          labelX={400}
-          labelY={50}
-          tiempoVaciado={data.tiempo_vaciado_formatted_pozo}
-        />
+        <div className="scada-plate scada-plate--filas" style={{ left: 132, top: 220, width: 214 }}>
+          <PlateTitle texto="Pozo" encendida={bombaPozo} falla={fallaPozo} />
+          <PlateRow label="Modo:" value={modo(autoPozo)} />
+          <PlateRow label="Freático:" value={num(freatico, 2, "m")} />
+          <PlateRow label="Horómetro hoy:" value={horas(valorDeHoy(horometro.pozo, hoy))} />
+          <PlateRow label="Horómetro total:" value={horasTotales(leer(data, "POZO", "horometro"))} />
+        </div>
 
-        {/* 5. Sentina - Posición (900, 0) */}
-        <Sentina
-          image={imageAssets.newSentina}
-          style={{ top: 40, left: 640 }}
-          isActive={hasWaterFlowSentina}
-          horometro_diario={Number(horSen)}
-          horometro_total={data.snapshot.SENTINA.horometro.value}
-          AI23={data.snapshot.SENTINA.AI23.value / 100}
+        {/* Succión desde el Estanque Pozo e impulsión al Estanque Cerro */}
+        <Pipe
+          points={[
+            [T_POZO.x + T_POZO.w, SUCCION_Y],
+            [BOOSTER_X, SUCCION_Y],
+          ]}
+          water={(estanques.pozo.nivel ?? 0) > 0}
+          flowing={bombaSentina}
         />
+        <Pipe
+          points={[
+            [BOOSTER_X, SUCCION_Y],
+            [SUBIDA_X, SUCCION_Y],
+            [SUBIDA_X, CERRO_Y],
+            [T_CERRO.x + T_CERRO.inletX, CERRO_Y],
+            [T_CERRO.x + T_CERRO.inletX, T_CERRO.y + 16],
+          ]}
+          flowing={bombaSentina}
+        />
+        <BoosterPump x={BOOSTER_X} y={SUCCION_Y} isActive={bombaSentina} tag="B-02" />
+        <PressureGauge x={PI_X} y={SUCCION_Y} value={presion ?? 0} max={PRESION_MAX_BAR} unit="bar" tag="PI-01" />
 
-        <Tank
-          spriteWidth={SPRITE_SIZE}
-          spriteHeight={SPRITE_SIZE}
-          positionX={600}
-          positionY={0}
-          image={imageAssets.sentinaTank}
-          volume={data.snapshot.SENTINA.nivel.value / 100}
-          maxVolume={2.2}
-          style={{ top: -10.6, left: 940 }}
-          name="Estanque Cerro"
-          labelX={990}
-          labelY={-200}
-          tiempoVaciado={data.tiempo_vaciado_formatted_sentina}
-          solar={data.snapshot.SENTINA.solar.value / 1000}
+        {/* Salida del Estanque Cerro a la red */}
+        <Pipe
+          points={[
+            [T_CERRO.x + T_CERRO.w, SALIDA_Y],
+            [1190, SALIDA_Y],
+          ]}
+          water={(estanques.cerro.nivel ?? 0) > 0}
         />
+        <div className="scada-tag" style={{ position: "absolute", left: 1122, top: SALIDA_Y + 18 }}>
+          A RED →
+        </div>
+
+        {tanque("pozo", "LIT-01", bombaPozo)}
+        {tanque("cerro", "LIT-02", bombaSentina)}
+
+        <div className="scada-plate scada-plate--filas" style={{ left: 640, top: 440, width: 220 }}>
+          <PlateTitle texto="Sentina" encendida={bombaSentina} />
+          <PlateRow label="Modo:" value={modo(autoSentina)} />
+          <PlateRow label="Presión:" value={num(presion, 2, "bar")} />
+          <PlateRow label="Panel solar:" value={num(solar, 2, "V")} />
+          <PlateRow label="Horómetro hoy:" value={horas(valorDeHoy(horometro.cerro, hoy))} />
+          <PlateRow label="Horómetro total:" value={horasTotales(leer(data, "SENTINA", "horometro"))} />
+        </div>
       </div>
     </div>
   );

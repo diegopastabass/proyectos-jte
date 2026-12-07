@@ -50,3 +50,7 @@ estado_alarmas.json
 estado_alarmas.json.tmp
 logs_provider.txt*
 pendientes_tambo.jsonl
+
+# Llaves y credenciales de servidores: nunca al repo
+*.pem
+NewSVLINUX/

@@ -55,7 +55,7 @@ El listado completo de clientes, con su puerto, tabla y lo que tiene implementad
 | Carpeta | Contenido |
 |---------|-----------|
 | `MonitorEstanques/` | Script único de alertas (`monitorEstanques.py`) que se copia a cada sitio con `sincronizar.py` |
-| `jte/` | Portal de entrada con enlaces a los dashboards |
+| `jte/jte-dashboard/` | Landing pública (`/`) y portal con enlaces a los dashboards (`/clientes/`) |
 | `DGA/` | Documentación de la API de la DGA |
 | `MQTT/` | Scripts de prueba del broker |
 | `DataProvider/`, `jteAtumatizationDashboard/` | Restos de proyectos anteriores |

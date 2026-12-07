@@ -47,7 +47,8 @@ Familias de proyectos (inventario completo en §12):
 | **Pozos simples (sin SCADA)** | Amigos, Miraflores, Araucarias, Carracedo, Encinos | Dashboard de tarjetas y `TimeSeriesChart`; tablas sin prefijo `ssr_` (`araucarias`, `carracedo`, `encinos`, `ssr_amigos`, `pozo_miraflores`); sin monitor salvo Araucarias |
 | **Agro** | Zagal (parcelas 18, 57 y 82), Viveros, Olivar Bajo | Riego por sectores con mapa Leaflet y triggers SQL (Zagal); temperatura, humedad y VPD con estado por zona, cumplimiento e informe PDF (Viveros, ver §7); API con `POST` de ingesta (Olivar; Viveros lo mantiene, pero hoy ingiere por MQTT) |
 | **Apps de terreno y negocio** | Mantenimiento, RanguilMediciones, ZunigaMediciones, DemoMediciones, CheckListVehiculos, Cotizaciones, Maval, MavalECommerce, ReconocimientoVehiculos, ConciliacionBancaria | Login JWT, formularios con fotos, PDFs generados en el navegador. Convenciones en §11 |
-| **Portal** | `jte/JTEFront` | Página de entrada con enlaces a los dashboards |
+| **Sitio y portal** | `jte/jte-dashboard` | Landing pública en `/` (tipos de proyecto con recorrido isométrico guiado por scroll y diagramas F2 simulados) y portal interno con enlaces a los dashboards en `/clientes/`. Ver su `README.md` |
+| **Marca** | `jte/marca` | Logo vectorial (maestro, variantes, favicon y piezas), logos animados (SVG, Lottie, GIF, MP4), guía de color y tipografía, piezas gráficas. Ver su `README.md` |
 
 ### 1.2 Estructura típica de un cliente de monitoreo
 

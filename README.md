@@ -6,6 +6,8 @@ Cada cliente tiene su propia carpeta con una API, un dashboard web y, según el 
 
 > **Antes de tocar cualquier cliente, lee [CATALOGO_FEATURES.md](CATALOGO_FEATURES.md).** Es el documento de referencia del repo: explica las convenciones, las features reutilizables, la plantilla para clientes nuevos, el inventario de clientes con sus puertos y los problemas conocidos. Este README es solo la puerta de entrada.
 
+> **Cómo se trabaja:** cada proyecto o cambio sigue la [metodología de trabajo](metodologia/README.md), guiada por especificaciones: se acuerda por escrito con el cliente (`<Cliente>/specs/`), toda solicitud se registra como issue y los asistentes de IA siguen las reglas de [AGENTS.md](AGENTS.md).
+
 ---
 
 ## Stack
@@ -30,8 +32,11 @@ Proyectos/
 │   ├── monitor_config.json     configuración del monitor para ese sitio
 │   ├── provider<Cliente>.py    ingesta MQTT → BD (solo si la ingesta es nuestra)
 │   ├── <cliente>Reports.py     reporte diario a la DGA (solo pozos con esa obligación)
+│   ├── specs/NNN-nombre/       especificaciones acordadas con el cliente (definicion.md, tareas.md)
 │   └── DOCUMENTACION.md        documentación del cliente (en los revisados)
 ├── MonitorEstanques/           origen único del monitor de alertas y su sincronizador
+├── metodologia/                marco de trabajo, plantillas e instrucciones para agentes
+├── AGENTS.md                   reglas para los asistentes de IA (CLAUDE.md y GEMINI.md lo importan)
 ├── CATALOGO_FEATURES.md        referencia principal del repo
 ├── DEPLOY_MONITOREO.md         checklist de despliegue del monitor por sitio
 ├── HOMOGENEIZACION_MONITOREO.md  análisis y diseño del monitor unificado
@@ -81,7 +86,7 @@ Los monitores y los reportes consultan la **API pública**, nunca la base de dat
 ## Empezar a trabajar
 
 1. Lee las §0 a §3 de [CATALOGO_FEATURES.md](CATALOGO_FEATURES.md) (contexto y reglas) y busca el cliente en la §12 (inventario) y la §13 (problemas conocidos).
-2. Si el cliente tiene `DOCUMENTACION.md` o `PLAN_MEJORAS.md`, léelo.
+2. Si el cliente tiene especificaciones en `<Cliente>/specs/`, `DOCUMENTACION.md` o `PLAN_MEJORAS.md`, léelos. Para un proyecto o cambio nuevo, empieza por el flujo de [metodologia/README.md](metodologia/README.md).
 3. Para desarrollar en local:
 
    ```bash
@@ -124,6 +129,9 @@ Parte de **SSR Las Balsas** (`Balsas/`), la implementación más reciente. Sigue
 | Documento | Para qué |
 |-----------|----------|
 | [CATALOGO_FEATURES.md](CATALOGO_FEATURES.md) | Referencia principal: convenciones, features, plantilla, inventario y problemas pendientes |
+| [metodologia/README.md](metodologia/README.md) | Cómo se trabaja: flujo con especificaciones, tablero de issues, comandos para agentes y urgencias |
+| [metodologia/marco-trabajo/marco_trabajo.pdf](metodologia/marco-trabajo/marco_trabajo.pdf) | Marco de trabajo oficial (documento para jefatura y clientes) |
+| [AGENTS.md](AGENTS.md) | Reglas para los asistentes de IA |
 | [DEPLOY_MONITOREO.md](DEPLOY_MONITOREO.md) | Estado y pasos de despliegue del monitor en cada sitio |
 | [HOMOGENEIZACION_MONITOREO.md](HOMOGENEIZACION_MONITOREO.md) | Por qué el monitor unificado es como es |
 | [RELEASENOTES.md](RELEASENOTES.md) | Notas de cambios por fecha |

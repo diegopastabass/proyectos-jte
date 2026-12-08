@@ -54,3 +54,11 @@ pendientes_tambo.jsonl
 # Llaves y credenciales de servidores: nunca al repo
 *.pem
 NewSVLINUX/
+
+# Auxiliares de LaTeX (los .tex y .pdf sí se versionan)
+*.aux
+*.toc
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz

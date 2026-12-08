@@ -1,0 +1,11 @@
+description = "Etapa 5: redacta las notas de una entrega para el cliente"
+
+prompt = """
+Sigue estas instrucciones respetando las reglas de AGENTS.md:
+
+@{metodologia/prompts/notas-entrega.md}
+
+Entrada del usuario:
+
+{{args}}
+"""

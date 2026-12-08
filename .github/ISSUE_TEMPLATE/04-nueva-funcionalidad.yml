@@ -1,0 +1,55 @@
+name: Nueva funcionalidad
+description: "Algo que estaba en «No incluye» o que nunca se conversó. Se cotiza o se planifica aparte."
+title: "[<Cliente>] "
+labels: ["tipo:nueva-funcionalidad"]
+body:
+  - type: input
+    id: cliente
+    attributes:
+      label: Cliente
+      description: Nombre de la carpeta del cliente en el repo.
+      placeholder: Tambo
+    validations:
+      required: true
+  - type: input
+    id: solicitante
+    attributes:
+      label: Solicitado por
+      placeholder: Nombre y cargo
+    validations:
+      required: true
+  - type: dropdown
+    id: canal
+    attributes:
+      label: Canal
+      options:
+        - WhatsApp
+        - Trello
+        - Correo
+        - Reunión o llamada
+        - Detectado internamente
+    validations:
+      required: true
+  - type: textarea
+    id: descripcion
+    attributes:
+      label: Qué se pide y para qué
+    validations:
+      required: true
+  - type: textarea
+    id: impacto
+    attributes:
+      label: Impacto estimado
+      description: Tamaño aproximado (S, M o L) y si necesita una especificación nueva.
+  - type: input
+    id: aprobacion
+    attributes:
+      label: Aprobación
+      description: Jefatura y cliente. Se completa después de evaluar.
+      value: Pendiente
+  - type: textarea
+    id: mensaje
+    attributes:
+      label: Mensaje original
+      description: Pega el mensaje tal como llegó, si existe.
+      render: text

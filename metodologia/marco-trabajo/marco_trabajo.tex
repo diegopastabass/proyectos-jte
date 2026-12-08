@@ -1,0 +1,755 @@
+% ============================================================
+%  Marco de Trabajo para el Desarrollo de Software
+%  JTE Analytics
+%  Compilar con: latexmk -pdf marco_trabajo.tex
+% ============================================================
+\documentclass[11pt]{article}
+
+% --- Idioma y codificación ---------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla,es-nodecimaldot]{babel}
+\usepackage[default,semibold]{sourcesans}
+\usepackage{microtype}
+
+% --- Página (mismos márgenes que la tesis) -----------------
+\usepackage[letterpaper, left=3cm, right=2.5cm, top=2.6cm, bottom=2.4cm,
+            headheight=1.4cm, headsep=0.6cm, footskip=1cm]{geometry}
+\setlength{\parindent}{0cm}
+\setlength{\parskip}{0.55em}
+\linespread{1.12}
+
+% --- Paquetes ----------------------------------------------
+\usepackage{graphicx}
+\graphicspath{{../../jte/marca/logo/png/}}   % logos oficiales de la marca
+\usepackage[table]{xcolor}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{needspace}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, calc, babel}
+\usepackage[hidelinks]{hyperref}
+
+% --- Colores corporativos ----------------------------------
+\definecolor{jtverde}{HTML}{008522}
+\definecolor{jtverdeclaro}{HTML}{E2F1E5}   % Verde suave (guía de marca)
+\definecolor{jtoscuro}{HTML}{16201A}      % Tinta (guía de marca)
+\definecolor{jtgris}{HTML}{EFEFEF}   % mismo gris de las tablas de la tesis
+\definecolor{jtgristexto}{HTML}{5A5A5A}
+
+% --- Títulos ------------------------------------------------
+\titleformat{\section}
+  {\color{jtverde}\Large\bfseries}
+  {\thesection.}{0.6em}{}
+  [{\color{jtverde}\titlerule[0.8pt]}]
+\titlespacing*{\section}{0pt}{1.4em}{0.8em}
+\titleformat{\subsection}
+  {\color{jtoscuro}\large\bfseries}
+  {\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{1.1em}{0.4em}
+
+% --- Listas -------------------------------------------------
+\setlist{itemsep=0.25em, topsep=0.3em}
+\setlist[itemize,1]{label=\textcolor{jtverde}{\small$\blacksquare$}}
+\usepackage{amssymb}
+
+% --- Tablas -------------------------------------------------
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\renewcommand{\arraystretch}{1.35}
+\newcommand{\encabezado}{\rowcolor{jtverde}}
+\newcommand{\blanco}[1]{\textcolor{white}{\textbf{#1}}}
+\captionsetup{font=small, labelfont={bf,color=jtverde}, skip=6pt}
+
+% --- Logo blanco sobre fondo tinta (guía de marca §1) -------
+\newcommand{\logojt}[1]{%
+  \begin{tikzpicture}
+    \node[fill=jtoscuro, rounded corners=3pt, inner sep=4pt]
+      {\includegraphics[width=#1]{jte-logo-white-1024.png}};
+  \end{tikzpicture}}
+
+% --- Cajas --------------------------------------------------
+\newtcolorbox{regla}[1][Regla de oro]{%
+  enhanced, breakable, colback=jtverdeclaro, colframe=jtverde,
+  boxrule=0pt, leftrule=4pt, arc=2pt, left=10pt, right=10pt,
+  top=6pt, bottom=6pt, fonttitle=\bfseries, coltitle=jtverde,
+  colbacktitle=jtverdeclaro, title={#1}, attach title to upper={\par\smallskip}}
+
+\newtcolorbox{resultado}{%
+  enhanced, colback=jtgris, colframe=jtgris, arc=2pt,
+  left=10pt, right=10pt, top=5pt, bottom=5pt}
+
+% Ficha de cada etapa
+\newcommand{\ficha}[4]{%
+  \begin{tcolorbox}[enhanced, colback=white, colframe=jtverde, boxrule=0.6pt,
+                    arc=2pt, left=8pt, right=8pt, top=4pt, bottom=4pt]
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{3.3cm}L@{}}
+    \textbf{\color{jtverde}Responsable} & #1 \\
+    \textbf{\color{jtverde}Participan}  & #2 \\
+    \textbf{\color{jtverde}Resultado}   & #3 \\
+    \textbf{\color{jtverde}Termina cuando} & #4 \\
+  \end{tabularx}
+  \end{tcolorbox}}
+
+% --- Encabezado y pie --------------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\raisebox{-0.35\height}{\logojt{1.15cm}}}
+\fancyhead[R]{\small\color{jtgristexto}Marco de Trabajo para el Desarrollo de Software}
+\fancyfoot[L]{\small\color{jtgristexto}JTE Analytics \textperiodcentered{} Versión 1.0 \textperiodcentered{} Diciembre 2026}
+\fancyfoot[R]{\small\color{jtgristexto}Página \thepage{} de \pageref*{LastPage}}
+\renewcommand{\headrule}{{\color{jtverde}\hrule height 0.8pt}}
+\renewcommand{\footrulewidth}{0pt}
+
+\renewcommand{\contentsname}{Índice}
+
+% ============================================================
+\begin{document}
+
+% ------------------------ PORTADA ---------------------------
+\begin{titlepage}
+\begin{tikzpicture}[remember picture, overlay]
+  \fill[jtoscuro] (current page.north west) rectangle ([yshift=-8.5cm]current page.north east);
+  \fill[jtverde]  ([yshift=-8.5cm]current page.north west) rectangle ([yshift=-8.8cm]current page.north east);
+  \node at ([yshift=-4.25cm]current page.north)
+    {\includegraphics[width=6.5cm]{jte-logo-white-1024.png}};
+\end{tikzpicture}
+
+\vspace*{7.6cm}
+
+{\color{jtverde}\large\bfseries PROCEDIMIENTO INTERNO}
+
+\vspace{0.4cm}
+{\fontsize{30}{36}\selectfont\bfseries\color{jtoscuro}
+Marco de Trabajo para el\\[0.15cm] Desarrollo de Software\par}
+
+\vspace{0.6cm}
+{\Large\color{jtgristexto}Desde la solicitud del cliente hasta la entrega\\[0.1cm]
+y la gestión de cambios\par}
+
+\vfill
+
+\begin{tcolorbox}[enhanced, colback=jtgris, colframe=jtgris, arc=2pt, width=12.2cm,
+                  left=10pt, right=10pt, top=6pt, bottom=6pt]
+\small
+\begin{tabular}{@{}>{\bfseries\leavevmode\color{jtverde}}p{3cm}p{7.7cm}@{}}
+Versión        & 1.0 \\
+Fecha          & Diciembre 2026 \\
+Elaborado por  & Diego Vilches Jiménez, Desarrollo de Software \\
+Aprobado por   & \rule{5.5cm}{0.4pt} \\
+Estado         & Propuesta para aprobación \\
+\end{tabular}
+\end{tcolorbox}
+
+\vspace{0.8cm}
+{\small\color{jtgristexto}JTE Analytics}
+\end{titlepage}
+
+% ------------------------ ÍNDICE ----------------------------
+{\setlength{\parskip}{0.15em}\linespread{1.0}\selectfont\tableofcontents}
+\newpage
+
+% ============================================================
+\section{Propósito}
+Este documento define la forma en que JTE Analytics recibe, acuerda, desarrolla
+y entrega los proyectos de software para sus clientes. Su objetivo es que todos los
+involucrados (dirección, desarrollo y cliente) sepan \textbf{qué se va a construir,
+quién decide cada cosa y qué hacer cuando algo cambia}.
+
+En concreto, este marco busca:
+\begin{itemize}
+  \item \textbf{Acuerdos claros:} que lo que se construye sea lo que el cliente aprobó por escrito.
+  \item \textbf{Que nada se pierda:} que toda solicitud o cambio quede registrada y tenga respuesta.
+  \item \textbf{Orden sin burocracia:} que los cambios pequeños sigan siendo rápidos y los grandes se evalúen antes de hacerlos.
+  \item \textbf{Continuidad:} que la información de cada proyecto quede documentada y no dependa de la memoria de una persona.
+  \item \textbf{Uso responsable de la inteligencia artificial:} aprovechar los asistentes de IA con reglas claras.
+\end{itemize}
+
+\section{Participantes y responsabilidades}
+El marco considera cuatro participantes. Hoy el área de desarrollo está formada por
+una persona, pero el marco está pensado para que se puedan sumar más integrantes
+sin cambiar las reglas.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{P{3.1cm}L}
+\encabezado \blanco{Participante} & \blanco{Responsabilidades principales} \\
+\textbf{Jefatura} &
+Mantiene la relación con el cliente, realiza el primer contacto, prioriza el trabajo
+y aprueba los cambios que afectan plazos o costos. \\
+\rowcolor{jtgris}
+\textbf{Desarrollo} &
+Levanta y documenta los requerimientos, construye la solución, registra y evalúa
+las solicitudes de cambio y prepara las entregas. \\
+\textbf{Cliente} &
+Explica su necesidad, revisa y aprueba el Documento de Definición, valida las
+entregas y canaliza sus solicitudes de cambio. \\
+\rowcolor{jtgris}
+\textbf{Asistentes de IA} &
+Herramientas de apoyo (por ejemplo, Claude Code y Gemini) que ayudan a redactar,
+resumir, programar y revisar. \textbf{No toman decisiones}: todo su trabajo es revisado
+por una persona. \\
+\end{tabularx}
+\caption{Participantes del marco de trabajo.}
+\end{table}
+
+% ============================================================
+\section{Visión general del flujo}
+El trabajo se organiza en cinco etapas consecutivas y un proceso continuo de gestión
+de cambios, que funciona durante todo el desarrollo y también después de cada entrega.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    etapa/.style={draw=jtverde, fill=white, line width=0.9pt, rounded corners=3pt,
+                  text width=2.45cm, minimum height=1.9cm, align=center, font=\small},
+    cambio/.style={draw=jtverde, fill=jtverdeclaro, line width=0.9pt, rounded corners=3pt,
+                  text width=2.6cm, minimum height=1.4cm, align=center, font=\small},
+    flecha/.style={-{Stealth[length=2.6mm]}, line width=0.9pt, color=jtoscuro},
+    etiqueta/.style={font=\scriptsize\itshape, color=jtgristexto, align=center},
+    node distance=0.55cm]
+
+  \node[etapa] (e1) {\textbf{\color{jtverde}1}\\\textbf{Contacto inicial}\\[2pt]{\scriptsize\itshape Jefatura}};
+  \node[etapa, right=of e1] (e2) {\textbf{\color{jtverde}2}\\\textbf{Levantamiento}\\[2pt]{\scriptsize\itshape Desarrollo + IA}};
+  \node[etapa, right=of e2] (e3) {\textbf{\color{jtverde}3}\\\textbf{Validación}\\[2pt]{\scriptsize\itshape Cliente}};
+  \node[etapa, right=1.15cm of e3] (e4) {\textbf{\color{jtverde}4}\\\textbf{Especificación base}\\[2pt]{\scriptsize\itshape Desarrollo}};
+  \node[etapa, right=1.3cm of e4] (e5) {\textbf{\color{jtverde}5}\\\textbf{Desarrollo y entregas}\\[2pt]{\scriptsize\itshape Desarrollo}};
+
+  \draw[flecha] (e1) -- (e2);
+  \draw[flecha] (e2) -- (e3);
+  \draw[flecha] (e3) -- node[above, etiqueta, yshift=1pt]{aprueba} (e4);
+  \draw[flecha] (e4) -- (e5);
+
+  % Bucle de feedback
+  \draw[flecha] (e3.north) -- ++(0,0.65) -| node[pos=0.25, above, etiqueta]{rechaza o envía comentarios} (e2.north);
+
+  % Gestión de cambios
+  \node[cambio, below=1.5cm of $(e4)!0.5!(e5)$] (gc)
+       {\textbf{Gestión de cambios}\\[1pt]{\scriptsize\itshape proceso continuo}};
+  \draw[flecha] (e5.south) |- node[pos=0.3, right, etiqueta]{solicitud\\de cambio} (gc.east);
+  \draw[flecha] (gc.west) -| node[pos=0.7, left, etiqueta]{actualiza\\versión} (e4.south);
+\end{tikzpicture}}
+\caption{Flujo general del marco de trabajo.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{P{3.4cm}P{2.6cm}L}
+\encabezado \blanco{Etapa} & \blanco{Responsable} & \blanco{Resultado} \\
+1. Contacto inicial      & Jefatura   & Notas o audio de la reunión con el cliente \\
+\rowcolor{jtgris}
+2. Levantamiento         & Desarrollo & Documento de Definición (borrador) \\
+3. Validación            & Cliente    & Aprobación escrita, rechazo o comentarios \\
+\rowcolor{jtgris}
+4. Especificación base   & Desarrollo & Documento aprobado (versión 1.0) y lista de tareas \\
+5. Desarrollo y entregas & Desarrollo & Versiones funcionales con notas de entrega \\
+\rowcolor{jtgris}
+Gestión de cambios       & Desarrollo y Jefatura & Solicitudes registradas, evaluadas y cerradas \\
+\end{tabularx}
+\caption{Resumen de etapas.}
+\end{table}
+
+% ============================================================
+\section{Descripción de las etapas}
+
+\subsection{Etapa 1: Contacto inicial}
+La jefatura se reúne con el cliente para conocer su necesidad a grandes rasgos: qué
+problema tiene, qué espera lograr, plazos y presupuesto aproximados.
+
+\ficha{Jefatura}{Cliente}{Notas de la reunión (pueden ser un audio o un mensaje con los puntos principales).}{Desarrollo recibe las notas y tiene lo necesario para comenzar el levantamiento.}
+
+\textbf{Recomendaciones:}
+\begin{itemize}
+  \item Siempre que sea posible, Desarrollo participa en la reunión. Cada intermediario agrega el riesgo de que algo se entienda distinto.
+  \item Si la reunión se graba para no perder detalles, se debe pedir el consentimiento del cliente.
+\end{itemize}
+
+\subsection{Etapa 2: Levantamiento y Documento de Definición}
+Desarrollo transforma las notas en un documento breve y claro, apoyándose en un
+asistente de IA para ordenar y redactar la información.
+
+\ficha{Desarrollo}{Asistente de IA (apoyo); Jefatura (consultas)}{Documento de Definición en borrador (versión 0.1).}{El documento está completo y la jefatura lo revisó antes de enviarlo al cliente.}
+
+\textbf{Cómo se hace:}
+\begin{enumerate}[label=\textcolor{jtverde}{\textbf{\arabic*.}}]
+  \item Se entregan las notas al asistente de IA y se le pide \textbf{primero una lista de dudas
+        y vacíos}, no el documento. Así se evita que la IA rellene lo que no sabe con supuestos.
+  \item Las dudas se resuelven con la jefatura o directamente con el cliente.
+  \item Con la información completa, se redacta el documento usando la plantilla del Anexo~A.
+  \item Desarrollo revisa todo el contenido. La IA ayuda a escribir, pero la persona responde por lo que dice el documento.
+\end{enumerate}
+
+\textbf{Contenido del Documento de Definición} (entre 2 y 4 páginas):
+\begin{itemize}
+  \item \textbf{Problemática:} qué problema existe hoy y a quién afecta.
+  \item \textbf{Alcance:} qué incluye el proyecto y, muy importante, \textbf{qué no incluye}.
+  \item \textbf{Requerimientos:} lo que el sistema debe hacer, numerados (R01, R02, \ldots).
+  \item \textbf{Casos de uso:} cómo usará cada tipo de usuario el sistema.
+  \item \textbf{Solución propuesta:} cómo se resolverá el problema, explicado de forma simple.
+  \item \textbf{Criterios de aceptación:} cómo se sabrá que cada requerimiento está terminado.
+\end{itemize}
+
+\begin{regla}[Importante]
+La sección \textbf{«Qué no incluye»} es la mejor protección para ambas partes. Todo lo que
+quede fuera del alcance se tratará como una nueva funcionalidad si se solicita después.
+\end{regla}
+
+\needspace{14\baselineskip}
+\subsection{Etapa 3: Validación del cliente}
+El cliente revisa el Documento de Definición y responde con una de tres opciones:
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{P{3.2cm}L}
+\encabezado \blanco{Respuesta} & \blanco{Qué ocurre} \\
+\textbf{Aprueba} & El documento pasa a ser la versión 1.0 y se avanza a la Etapa 4. \\
+\rowcolor{jtgris}
+\textbf{Envía comentarios} & Se incorporan los cambios, se genera una nueva versión (0.2, 0.3, \ldots) y se vuelve a enviar. \\
+\textbf{Rechaza} & Se analiza el motivo con la jefatura y se vuelve a la Etapa 2. \\
+\end{tabularx}
+\caption{Respuestas posibles del cliente.}
+\end{table}
+
+\ficha{Cliente}{Jefatura; Desarrollo}{Aprobación del documento por escrito.}{Existe una aprobación explícita y por escrito de una versión del documento.}
+
+\begin{regla}
+La aprobación debe ser \textbf{explícita y por escrito}: un correo o un mensaje que diga, por
+ejemplo, «Apruebo la versión 1.0 del Documento de Definición». Un «ok» o un emoji no
+son suficientes si después hay diferencias de interpretación.
+\end{regla}
+
+\subsection{Etapa 4: Especificación base}
+La versión aprobada del documento, junto con los comentarios del cliente, se convierte en
+la \textbf{especificación base} del proyecto: la referencia oficial de lo que se va a construir.
+
+\ficha{Desarrollo}{Asistente de IA (apoyo)}{Documento versión 1.0 guardado junto al proyecto y lista de tareas de desarrollo.}{Cada requerimiento tiene sus tareas asociadas y registradas en el tablero.}
+
+\begin{itemize}
+  \item La versión 1.0 \textbf{se congela}: desde ese momento, todo lo que no esté en el documento
+        se considera un cambio y sigue el proceso de la Sección~\ref{sec:cambios}.
+  \item Los requerimientos se dividen en tareas pequeñas. Cada tarea indica a qué requerimiento
+        responde (por ejemplo, «Tarea 4: pantalla de inicio de sesión — R02»).
+  \item El documento se guarda junto al código del proyecto, para que cualquier persona (o asistente de IA)
+        que trabaje en él tenga la misma referencia.
+\end{itemize}
+
+\subsection{Etapa 5: Desarrollo y entregas}
+Se construye la solución por partes, entregando versiones funcionales al cliente para
+que pueda revisarlas y dar su opinión a tiempo.
+
+\ficha{Desarrollo}{Asistentes de IA (apoyo); Cliente (revisión de entregas)}{Versiones funcionales del software, cada una con sus notas de entrega.}{El cliente confirma por escrito que la versión final cumple los criterios de aceptación.}
+
+\textbf{Cada entrega incluye unas notas breves con:}
+\begin{itemize}
+  \item Qué se incluyó y a qué requerimientos responde.
+  \item Qué solicitudes de cambio se resolvieron.
+  \item Qué queda pendiente para las siguientes entregas.
+\end{itemize}
+
+\textbf{Control de calidad antes de entregar:}
+\begin{itemize}
+  \item Todo el trabajo generado con IA fue revisado por una persona.
+  \item Se probó que cada funcionalidad cumple su criterio de aceptación.
+  \item Si el documento cambió durante el desarrollo, está actualizado.
+\end{itemize}
+
+% ============================================================
+\section{Gestión de solicitudes y cambios}\label{sec:cambios}
+Durante el desarrollo, o después de una entrega, es normal que aparezcan cambios, ajustes
+o errores. El problema no es que aparezcan, sino que \textbf{lleguen por distintos canales
+(WhatsApp, Trello, conversaciones) y algunos se olviden}. Este proceso resuelve eso.
+
+\begin{regla}
+\textbf{Si no está en el tablero, no existe.} Las solicitudes pueden llegar por cualquier canal,
+pero ninguna se trabaja hasta que está registrada en el tablero único de solicitudes. El
+registro se hace \textbf{el mismo día} en que se recibe.
+\end{regla}
+
+\subsection{El tablero único de solicitudes}
+Se usa un solo tablero digital por proyecto (por ejemplo, Trello o GitHub Projects). La herramienta
+puede cambiar; lo importante es que exista \textbf{un solo lugar} donde estén todas las solicitudes.
+Cada solicitud avanza por los siguientes estados:
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    col/.style={draw=jtverde, fill=white, line width=0.9pt, rounded corners=3pt,
+                text width=2.15cm, minimum height=1.45cm, align=center, font=\small},
+    flecha/.style={-{Stealth[length=2.4mm]}, line width=0.9pt, color=jtoscuro},
+    node distance=0.42cm]
+  \node[col, fill=jtverdeclaro] (a) {\textbf{Bandeja de entrada}\\[1pt]{\scriptsize\itshape recién recibida}};
+  \node[col, right=of a] (b) {\textbf{Por evaluar}\\[1pt]{\scriptsize\itshape se clasifica}};
+  \node[col, right=of b] (c) {\textbf{Aprobada}\\[1pt]{\scriptsize\itshape lista para hacer}};
+  \node[col, right=of c] (d) {\textbf{En curso}\\[1pt]{\scriptsize\itshape en desarrollo}};
+  \node[col, right=of d] (e) {\textbf{En revisión}\\[1pt]{\scriptsize\itshape se prueba}};
+  \node[col, right=of e, fill=jtverde, text=white] (f) {\textbf{Entregada}\\[1pt]{\scriptsize\itshape cerrada}};
+  \foreach \x/\y in {a/b,b/c,c/d,d/e,e/f} \draw[flecha] (\x) -- (\y);
+\end{tikzpicture}}
+\caption{Estados de una solicitud en el tablero.}
+\end{figure}
+
+Cada solicitud registrada debe indicar, como mínimo: quién la pidió, cuándo, por qué canal,
+qué se pide, a qué proyecto corresponde y su tipo (ver Anexo~B). El asistente de IA puede
+ayudar a transformar un mensaje de WhatsApp en una solicitud ordenada en pocos segundos.
+
+\subsection{Tipos de solicitud}
+Cada solicitud se clasifica en uno de cuatro tipos. El tipo define si se puede hacer de
+inmediato o si necesita aprobación.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{P{2.4cm}LP{3.1cm}P{2.6cm}}
+\encabezado \blanco{Tipo} & \blanco{Qué significa} & \blanco{Qué se hace} & \blanco{Quién aprueba} \\
+\textbf{Error} & Algo que \textbf{sí} está en el documento no funciona como se acordó. & Se corrige con prioridad. & No requiere aprobación. \\
+\rowcolor{jtgris}
+\textbf{Ajuste menor} & Cambio pequeño (menos de 1 hora) que no modifica lo acordado. Ej.: un texto o un color. & Se registra y se hace directamente. & No requiere aprobación. \\
+\textbf{Cambio} & Modifica algo que ya estaba definido en el documento. & Se evalúa su impacto en plazo y costo antes de hacerlo. & Jefatura; cliente si afecta plazo o costo. \\
+\rowcolor{jtgris}
+\textbf{Nueva funcionalidad} & Algo que estaba en «qué no incluye» o que nunca se conversó. & Se cotiza o se planifica como trabajo adicional. & Jefatura y cliente. \\
+\end{tabularx}
+\caption{Clasificación de solicitudes.}
+\end{table}
+
+De esta forma, los cambios pequeños siguen resolviéndose rápido, y los grandes quedan
+visibles, evaluados y aprobados antes de comenzar.
+
+\begin{regla}[Caso especial: incidentes]
+Cuando un sistema que ya usa el cliente \textbf{deja de funcionar} (un \textbf{incidente}), no se espera
+el flujo normal: se atiende de inmediato siguiendo el protocolo del Anexo~C, y después se registra
+en el tablero como cualquier otra solicitud.
+\end{regla}
+
+\subsection{Recorrido de una solicitud}
+\begin{enumerate}[label=\textcolor{jtverde}{\textbf{\arabic*.}}]
+  \item \textbf{Recepción:} la solicitud llega por cualquier canal (WhatsApp, Trello, correo, reunión).
+  \item \textbf{Registro:} se ingresa al tablero el mismo día, en la columna «Bandeja de entrada».
+  \item \textbf{Clasificación:} se define su tipo (error, ajuste, cambio o nueva funcionalidad).
+  \item \textbf{Evaluación y aprobación:} si es un cambio o una nueva funcionalidad, se estima su impacto
+        y se solicita la aprobación que corresponda.
+  \item \textbf{Desarrollo y revisión:} se realiza y se prueba.
+  \item \textbf{Actualización del documento:} si la solicitud cambió algo de lo acordado, se actualiza el
+        Documento de Definición con una nueva versión (1.1, 1.2, \ldots) y se anota en su historial.
+  \item \textbf{Entrega y cierre:} se incluye en las notas de entrega, se avisa a quien la pidió y se cierra.
+\end{enumerate}
+
+\subsection{Tiempos de respuesta sugeridos}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{LP{5.2cm}}
+\encabezado \blanco{Acción} & \blanco{Plazo sugerido} \\
+Registrar una solicitud en el tablero & El mismo día hábil \\
+\rowcolor{jtgris}
+Clasificar y responder a quien la pidió & Máximo 2 días hábiles \\
+Corregir un error que impide usar el sistema & Lo antes posible \\
+\rowcolor{jtgris}
+Revisar solicitudes pendientes con la jefatura & Una vez por semana \\
+\end{tabularx}
+\caption{Tiempos de respuesta sugeridos (ajustables según cada proyecto).}
+\end{table}
+
+% ============================================================
+\section{Uso de asistentes de inteligencia artificial}
+Los asistentes de IA son herramientas de trabajo valiosas: ayudan a redactar documentos,
+resumir reuniones, programar y revisar. Para usarlos con seguridad se establecen las
+siguientes reglas:
+
+\begin{enumerate}[label=\textcolor{jtverde}{\textbf{\arabic*.}}]
+  \item \textbf{La persona es la responsable.} Todo lo que produce un asistente de IA es revisado
+        por una persona antes de entregarse o publicarse. La IA apoya, no decide.
+  \item \textbf{Cuidado con la información.} No se ingresan contraseñas, claves de acceso ni datos
+        personales o confidenciales de clientes en los asistentes, salvo autorización expresa.
+        Cuando un proyecto trate datos personales, se debe cumplir la normativa vigente de protección
+        de datos (Ley N.º~21.719).
+  \item \textbf{Cuentas de la empresa.} Los asistentes se usan con cuentas contratadas por la empresa
+        y no con cuentas personales, para resguardar la información y la propiedad del trabajo.
+  \item \textbf{Doble revisión.} Cuando sea posible, el trabajo hecho con un asistente se revisa con
+        otro distinto (por ejemplo, lo que se programa con Claude se revisa con Gemini, o al revés),
+        además de la revisión de la persona.
+  \item \textbf{Reglas comunes.} Todos los asistentes trabajan con las mismas instrucciones y el mismo
+        Documento de Definición, guardados junto al proyecto. Así, cualquier integrante nuevo
+        obtiene resultados coherentes, use la herramienta que use.
+  \item \textbf{Sin acceso a sistemas en producción.} Los asistentes no tienen acceso a los sistemas
+        que usan los clientes ni a sus credenciales.
+\end{enumerate}
+
+% ============================================================
+\section{Hábitos de seguimiento}
+\begin{itemize}
+  \item \textbf{Revisión semanal (15 minutos):} jefatura y desarrollo revisan el tablero, las
+        solicitudes nuevas y las pendientes, y acuerdan prioridades. Es el mecanismo principal
+        para que nada quede olvidado.
+  \item \textbf{Notas de entrega:} cada versión que se entrega al cliente va acompañada de un
+        resumen de lo realizado.
+  \item \textbf{Documento al día:} cada cambio aprobado se refleja en el Documento de Definición,
+        para que siempre represente lo que realmente se está construyendo.
+  \item \textbf{Mejora del marco:} cada tres meses se revisa si este procedimiento está funcionando
+        y se ajusta lo necesario.
+\end{itemize}
+
+% ============================================================
+\section{Resumen: reglas de oro}
+\begin{tcolorbox}[enhanced, colback=white, colframe=jtverde, boxrule=0.9pt, arc=3pt,
+                  left=10pt, right=10pt, top=8pt, bottom=8pt]
+\begin{enumerate}[label=\textcolor{jtverde}{\textbf{\arabic*.}}, itemsep=0.5em]
+  \item Nada se construye sin un Documento de Definición aprobado por escrito.
+  \item Todo proyecto declara explícitamente qué incluye y qué \textbf{no} incluye.
+  \item Si no está en el tablero, no existe: toda solicitud se registra el mismo día.
+  \item Los cambios pequeños se hacen rápido; los grandes se evalúan y aprueban antes.
+  \item Todo cambio aprobado actualiza la versión del documento.
+  \item La IA apoya, pero una persona revisa y responde por todo el trabajo.
+  \item Una vez por semana se revisa el tablero completo.
+  \item Ante una caída, se sigue el protocolo de incidentes: primero avisar, nunca improvisar.
+\end{enumerate}
+\end{tcolorbox}
+
+% ============================================================
+\newpage
+\appendix
+\renewcommand{\thesection}{\Alph{section}}
+\section{Plantilla del Documento de Definición}
+\textbf{Encabezado del documento}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{P{4cm}L}
+\encabezado \blanco{Campo} & \blanco{Ejemplo} \\
+Proyecto & Sistema de control de inventario \\
+\rowcolor{jtgris}
+Cliente & Nombre de la empresa cliente \\
+Versión y fecha & 0.1 --- 15 de diciembre de 2026 \\
+\rowcolor{jtgris}
+Estado & Borrador / En revisión / Aprobado \\
+Elaborado por & Nombre de quien redacta \\
+\end{tabularx}
+\caption{Encabezado del Documento de Definición.}
+\end{table}
+
+\textbf{Secciones del documento}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{P{4cm}L}
+\encabezado \blanco{Sección} & \blanco{Qué contiene} \\
+1. Problemática & Situación actual, qué problema genera y a quién afecta. \\
+\rowcolor{jtgris}
+2. Objetivo & Qué se espera lograr con el proyecto, idealmente medible. \\
+3. Alcance & Lista de lo que \textbf{incluye} y lista de lo que \textbf{no incluye}. \\
+\rowcolor{jtgris}
+4. Requerimientos & Lo que el sistema debe hacer, numerado (R01, R02, \ldots), y condiciones como seguridad, rapidez o dispositivos en que funcionará. \\
+5. Casos de uso & Para cada usuario: qué quiere hacer y los pasos para lograrlo. \\
+\rowcolor{jtgris}
+6. Solución propuesta & Cómo se resolverá el problema, en lenguaje simple. \\
+7. Criterios de aceptación & Cómo se comprobará que cada requerimiento está terminado. \\
+\rowcolor{jtgris}
+8. Supuestos y dudas & Lo que se asume como cierto y las preguntas aún sin respuesta. \\
+9. Historial de versiones & Cada versión del documento, su fecha y qué cambió. \\
+\end{tabularx}
+\caption{Secciones del Documento de Definición.}
+\end{table}
+
+\newpage
+\section{Plantilla de solicitud de cambio}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{P{4cm}L}
+\encabezado \blanco{Campo} & \blanco{Descripción} \\
+Título & Frase breve que resume la solicitud. \\
+\rowcolor{jtgris}
+Proyecto & Proyecto al que corresponde. \\
+Solicitado por & Persona que hizo la solicitud. \\
+\rowcolor{jtgris}
+Fecha y canal & Cuándo y por dónde llegó (WhatsApp, Trello, correo, reunión). \\
+Descripción & Qué se pide y por qué. Si llegó por mensaje, se adjunta el texto original. \\
+\rowcolor{jtgris}
+Tipo & Error / Ajuste menor / Cambio / Nueva funcionalidad. \\
+Requerimiento afectado & Número del requerimiento relacionado (por ejemplo, R04), si existe. \\
+\rowcolor{jtgris}
+Impacto estimado & Tiempo aproximado y si afecta plazos o costos. \\
+Aprobación & Quién aprobó y cuándo (solo para cambios y nuevas funcionalidades). \\
+\rowcolor{jtgris}
+Estado & Bandeja de entrada / Por evaluar / Aprobada / En curso / En revisión / Entregada. \\
+\end{tabularx}
+\caption{Campos de una solicitud de cambio.}
+\end{table}
+
+\newpage
+\section{Casos especiales: urgencias fuera de horario}\label{anx:urgencias}
+Algunos trabajos no pueden esperar al siguiente día hábil: un sistema que se cae durante el
+fin de semana o una configuración crítica que debe hacerse cuando los clientes no están
+usando el sistema. Este anexo define cómo tratarlos, para que no dependan de la buena
+voluntad ni de decisiones tomadas bajo presión.
+
+\subsection{Dos tipos de situaciones}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{P{3.6cm}LL}
+\encabezado \blanco{Situación} & \blanco{Qué es} & \blanco{Cómo se trata} \\
+\textbf{Trabajo crítico planificado} &
+Una configuración o actualización que se sabe con anticipación que debe hacerse fuera de horario. &
+Se agenda como \textbf{ventana de mantenimiento}: fecha, hora, aviso al cliente, respaldo previo y plan
+para volver atrás si algo falla. \\
+\rowcolor{jtgris}
+\textbf{Incidente} &
+Algo que ya estaba funcionando deja de funcionar, sin aviso. &
+Se sigue el \textbf{protocolo de incidentes} de este anexo. \\
+\end{tabularx}
+\caption{Situaciones fuera de horario.}
+\end{table}
+
+\subsection{¿Qué justifica trabajar fuera de horario?}
+No toda falla es una urgencia. Se usan tres niveles de gravedad:
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{P{2.4cm}LP{4.2cm}}
+\encabezado \blanco{Nivel} & \blanco{Ejemplo} & \blanco{¿Se atiende fuera de horario?} \\
+\textbf{\color{red!70!black}Crítico} & El sistema está caído y el cliente no puede operar. & Sí, según la guardia acordada. \\
+\rowcolor{jtgris}
+\textbf{\color{orange!80!black}Alto} & Una función importante falla, pero existe una alternativa para seguir trabajando. & Solo si la jefatura lo decide. \\
+\textbf{Normal} & Un error menor o una mejora. & No: siguiente día hábil. \\
+\end{tabularx}
+\caption{Niveles de gravedad.}
+\end{table}
+
+\subsection{Disponibilidad acordada (guardia)}
+Atender urgencias fuera de horario es un compromiso que debe \textbf{acordarse, no darse por hecho}:
+\begin{itemize}
+  \item Se define \textbf{quién está de guardia} cada semana o fin de semana y en qué horario. Mientras el
+        área de desarrollo sea una sola persona, se acuerdan además los periodos en que \textbf{no} estará
+        disponible (descanso, vacaciones, compromisos personales).
+  \item Los incidentes críticos se avisan por \textbf{llamada telefónica}, no solo por mensaje.
+  \item Se define un \textbf{plan B} para cuando la persona de guardia no puede responder: qué acciones
+        seguras puede realizar la jefatura (ver Sección~\ref{sec:manual}) y a quién más se puede recurrir.
+  \item El tiempo trabajado fuera de horario se registra y se compensa según lo que acuerde la empresa,
+        conforme a la normativa laboral vigente.
+\end{itemize}
+
+\subsection{Protocolo de incidentes}
+\begin{enumerate}[label=\textcolor{jtverde}{\textbf{\arabic*.}}]
+  \item \textbf{Confirmar el problema:} verificar qué está fallando y si afecta a uno o a varios sistemas.
+  \item \textbf{Avisar:} llamar a la persona de guardia e informar qué se observó y desde cuándo.
+  \item \textbf{Aplicar solo acciones seguras:} si la persona de guardia no responde dentro del tiempo
+        acordado, la jefatura puede ejecutar únicamente las acciones descritas en el manual de primeros
+        auxilios del sistema afectado.
+  \item \textbf{Comunicar al cliente:} informar que se está trabajando en el problema y, al resolverlo, que el servicio se restableció.
+  \item \textbf{Registrar:} el incidente se registra en el tablero con lo que ocurrió y lo que se hizo.
+  \item \textbf{Revisar después:} durante la semana se analiza qué pasó y qué se cambiará para que no se
+        repita (Sección~\ref{sec:revision}).
+\end{enumerate}
+
+\begin{tcolorbox}[enhanced, colback=white, colframe=jtverde, boxrule=0.6pt, arc=2pt,
+                  sidebyside, sidebyside align=top, lefthand width=0.48\linewidth,
+                  segmentation style={solid, jtverde}, left=8pt, right=8pt, top=6pt, bottom=6pt]
+\small
+\textbf{\color{jtverde}Sí hacer}
+\begin{itemize}[leftmargin=1.2em]
+  \item Llamar primero a la persona de guardia.
+  \item Seguir paso a paso el manual de primeros auxilios.
+  \item Anotar qué se hizo y a qué hora.
+\end{itemize}
+\tcblower
+\small
+\textbf{\color{red!70!black}No hacer}
+\begin{itemize}[leftmargin=1.2em, label=\textcolor{red!70!black}{\small$\blacksquare$}]
+  \item Tomar decisiones fuera del marco de acción establecido en este protocolo y en el manual de primeros auxilios.
+  \item Probar soluciones en sistemas o partes del trabajo de las que no se es responsable.
+  \item Dar por resuelto el problema sin verificar que todo funciona.
+\end{itemize}
+\end{tcolorbox}
+
+\subsection{Manual de primeros auxilios}\label{sec:manual}
+Por cada servidor o sistema importante, Desarrollo prepara una hoja breve, escrita para que
+pueda seguirla una persona no técnica, con:
+\begin{itemize}
+  \item Qué servicios funcionan en ese servidor y cómo saber si están funcionando.
+  \item Cómo reiniciar \textbf{un solo servicio} de forma segura (idealmente con un único comando o botón ya preparado).
+  \item Cómo comprobar que el resto de los servicios sigue funcionando después.
+  \item Qué acciones \textbf{no} se deben realizar y a quién llamar.
+\end{itemize}
+
+\subsection{Prevención}
+La mejor urgencia es la que no ocurre o se resuelve sola. Desarrollo debe asegurar que:
+\begin{itemize}
+  \item Cada servicio \textbf{se reinicia automáticamente} si se cae.
+  \item Todos los servicios \textbf{se encienden solos} cuando el servidor se reinicia.
+  \item Existe un \textbf{monitoreo con alertas}, para enterarse de una caída antes que el cliente.
+  \item Hay \textbf{respaldos} periódicos y probados de la información y de las configuraciones.
+\end{itemize}
+
+\subsection{Revisión posterior al incidente}\label{sec:revision}
+Después de cada incidente crítico se hace una revisión breve, \textbf{sin buscar culpables}: el objetivo
+es mejorar los sistemas y el procedimiento, no señalar a personas. La revisión se realiza dentro de
+los cinco días hábiles siguientes y su resultado se registra en el tablero, junto al incidente.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{P{4cm}L}
+\encabezado \blanco{Pregunta} & \blanco{Qué se registra} \\
+¿Qué pasó? & Descripción breve de los hechos, en orden y con horarios aproximados. \\
+\rowcolor{jtgris}
+¿A quién afectó? & Sistemas y clientes afectados, y durante cuánto tiempo. \\
+¿Por qué pasó? & La causa de fondo: qué faltó en los sistemas o en el procedimiento, no quién se equivocó. \\
+\rowcolor{jtgris}
+¿Cómo se resolvió? & Acciones realizadas para restablecer el servicio. \\
+¿Qué cambiaremos? & Medidas para que no se repita, cada una con un responsable y una fecha. \\
+\end{tabularx}
+\caption{Formato de la revisión posterior al incidente.}
+\end{table}
+
+Cada medida acordada se registra en el tablero como una solicitud más, para asegurar que se
+cumpla y no quede solo como una buena intención.
+
+\newpage
+\section{Glosario}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{P{4cm}L}
+\encabezado \blanco{Término} & \blanco{Significado} \\
+Alcance & Conjunto de lo que el proyecto incluye y de lo que no incluye. \\
+\rowcolor{jtgris}
+Asistente de IA & Herramienta de inteligencia artificial que apoya tareas de redacción, programación y revisión. \\
+Criterio de aceptación & Condición concreta que permite comprobar que algo está terminado. \\
+\rowcolor{jtgris}
+Documento de Definición & Documento breve que describe el problema, el alcance y la solución acordada con el cliente. \\
+Especificación base & Versión aprobada del Documento de Definición, que sirve como referencia oficial del proyecto. \\
+\rowcolor{jtgris}
+Guardia & Periodo acordado en que una persona está disponible para atender incidentes críticos fuera de horario. \\
+\rowcolor{jtgris}
+Incidente & Falla inesperada de un sistema que ya estaba en uso por el cliente. \\
+Manual de primeros auxilios & Hoja con instrucciones seguras, paso a paso, para actuar ante la caída de un sistema. \\
+\rowcolor{jtgris}
+Requerimiento & Algo que el sistema debe hacer o una condición que debe cumplir. \\
+Solicitud & Pedido de error, ajuste, cambio o nueva funcionalidad registrado en el tablero. \\
+\rowcolor{jtgris}
+Tablero & Herramienta digital donde se registran y siguen todas las solicitudes de un proyecto. \\
+Ventana de mantenimiento & Horario agendado y avisado con anticipación para realizar trabajos críticos. \\
+\rowcolor{jtgris}
+Versión & Número que identifica cada edición de un documento o del software (0.1, 1.0, 1.1, \ldots). \\
+\end{tabularx}
+\caption{Glosario de términos.}
+\end{table}
+
+\end{document}

@@ -1,0 +1,52 @@
+name: Incidente
+description: "Un sistema que el cliente ya usa dejó de funcionar. Sigue primero el protocolo del Anexo C del marco."
+title: "[<Cliente>] Incidente: "
+labels: ["tipo:incidente"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Antes de registrar:** llama a la persona de guardia y aplica solo las acciones del manual de primeros auxilios (Anexo C del marco de trabajo).
+  - type: input
+    id: cliente
+    attributes:
+      label: Cliente o servidor afectado
+    validations:
+      required: true
+  - type: dropdown
+    id: gravedad
+    attributes:
+      label: Gravedad
+      options:
+        - Crítico (el cliente no puede operar)
+        - Alto (falla una función importante, hay alternativa)
+        - Normal (puede esperar al siguiente día hábil)
+    validations:
+      required: true
+  - type: input
+    id: inicio
+    attributes:
+      label: Inicio (fecha y hora de Chile)
+      placeholder: 2026-12-06 14:30
+    validations:
+      required: true
+  - type: textarea
+    id: descripcion
+    attributes:
+      label: Qué se observó
+    validations:
+      required: true
+  - type: textarea
+    id: acciones
+    attributes:
+      label: Acciones realizadas
+      description: Qué se hizo, quién y a qué hora.
+      placeholder: "14:40 se reinició el servicio api-tambo según el manual\n14:45 se comprobó el dashboard"
+  - type: dropdown
+    id: estado
+    attributes:
+      label: Estado
+      options:
+        - En curso
+        - Resuelto, falta revisión posterior
+        - Cerrado con revisión

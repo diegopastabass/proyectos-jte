@@ -1,0 +1,11 @@
+description = "Anexo C: prepara la revisión posterior a un incidente, sin buscar culpables"
+
+prompt = """
+Sigue estas instrucciones respetando las reglas de AGENTS.md:
+
+@{metodologia/prompts/revision-incidente.md}
+
+Entrada del usuario:
+
+{{args}}
+"""

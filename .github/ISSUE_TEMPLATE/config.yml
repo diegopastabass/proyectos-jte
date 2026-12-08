@@ -1,0 +1,6 @@
+# Todas las solicitudes entran por un formulario, para que lleguen clasificadas (metodologia/README.md §4).
+blank_issues_enabled: false
+contact_links:
+  - name: Metodología de trabajo
+    url: https://github.com/diegopastabass/proyectos-jte/blob/main/metodologia/README.md
+    about: Cómo se registran y clasifican las solicitudes.

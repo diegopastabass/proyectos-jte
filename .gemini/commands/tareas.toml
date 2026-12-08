@@ -1,0 +1,11 @@
+description = "Etapa 4: divide una especificación aprobada en tareas verificables (y, si se pide, en issues)"
+
+prompt = """
+Sigue estas instrucciones respetando las reglas de AGENTS.md:
+
+@{metodologia/prompts/tareas.md}
+
+Entrada del usuario:
+
+{{args}}
+"""
